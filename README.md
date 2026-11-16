@@ -1,289 +1,333 @@
-# Sudoku em Prolog + Elm
+# Castelo Inquieto — Divisão do trabalho entre 5 integrantes
 
-Projeto de exemplo para o trabalho final de Paradigmas de Programação. É um
-site onde se joga Sudoku. O Prolog cria e resolve os puzzles, e o Elm desenha
-a interface. O Python só faz a ponte entre os dois.
+Este documento organiza as responsabilidades do grupo para desenvolver o **Castelo Inquieto**, projeto final de Paradigmas de Programação com Prolog e Elm.
 
-Use este repositório como ponto de partida se quiser. Você pode trocar o
-Sudoku por outro problema e aproveitar toda a estrutura (servidor, integração
-com Prolog, frontend com hot reload).
+A divisão considera a dificuldade técnica, as dependências entre as partes e os critérios de avaliação. A ideia é que cada integrante tenha uma entrega principal, participe dos testes e consiga explicar o código que ficou sob sua responsabilidade.
 
-```
-┌──────────────────────┐   HTTP/JSON   ┌───────────────────┐  janus  ┌──────────────────┐
-│ Navegador            │ ────────────▶ │ FastAPI (Python)  │ ──────▶ │ SWI-Prolog       │
-│ Elm + daisyUI (Vite) │ ◀──────────── │ backend/app/      │ ◀────── │ backend/prolog/  │
-└──────────────────────┘               └───────────────────┘         └──────────────────┘
-    avaliado                              NÃO avaliado                  avaliado
-```
+> Substituam “Integrante 1” a “Integrante 5” pelos nomes dos membros do grupo. A divisão pode ser ajustada entre vocês, mas mantenham as responsabilidades e entregas equilibradas.
 
-## O que cada parte faz
+---
 
-**Prolog** (`backend/prolog/sudoku.pl`). Descreve as regras do Sudoku como
-restrições com a biblioteca CLP(FD) e deixa o resolvedor de restrições achar
-as respostas. Tem três predicados principais:
+## 1. Resumo do projeto
 
-- `solve/2` resolve um tabuleiro;
-- `generate/2` cria um puzzle novo com solução única, no nível `easy`,
-  `medium` ou `hard`;
-- `hint/2` escolhe uma casa vazia e diz o número que vai nela, ou avisa
-  que o tabuleiro já está completo ou não tem solução.
+O jogo será um puzzle de turnos em um tabuleiro 6x6. O jogador controla um cavaleiro que precisa chegar à saída, considerando muralhas móveis, arqueiros e decretos que alteram as regras do castelo.
 
-**Python** (`backend/app/`). `prolog.py` carrega o arquivo `.pl` com a
-biblioteca [janus](https://www.swi-prolog.org/pldoc/man?section=janus), que
-roda o SWI-Prolog dentro do próprio processo Python. `main.py` expõe os
-predicados como rotas HTTP com o FastAPI. Não há lógica de jogo aqui.
+Em cada turno, o jogador poderá realizar uma ação disponível: andar, esperar, empurrar um arqueiro ou reescrever um decreto. Depois da ação, as muralhas se movimentam e as ameaças são recalculadas. O jogador perde se terminar o turno em uma casa ameaçada e vence ao alcançar a saída dentro do limite de turnos.
 
-**Elm** (`frontend/src/`). Segue a Arquitetura Elm (Model, Msg, update, view).
+- **Prolog:** representa o estado do jogo, aplica as regras, verifica ameaças e procura soluções.
+- **Elm:** representa o domínio da aplicação, controla os estados da interface e apresenta o tabuleiro e os eventos.
+- **Python/FastAPI:** faz somente a comunicação HTTP/JSON entre o Elm e o Prolog. Não deve concentrar regras do jogo.
 
-- `Sudoku.elm` guarda o tipo do tabuleiro e as regras que precisam ser
-  instantâneas, como marcar em vermelho os números repetidos. Não faz HTTP
-  nem HTML.
-- `Api.elm` faz as requisições e converte JSON em valores Elm.
-- `Main.elm` cuida do estado, do teclado e da tela.
+## 2. Divisão de responsabilidades
 
-Para anotar candidatos, ligue o modo de marcação (botão "✎ Marcar" ou tecla
-`N`) e digite os números. As marcações vão para os cantos da casa em ordem
-crescente, como é costume entre quem resolve Sudoku. Quando você coloca um
-número, essa marcação some sozinha das casas da mesma linha, coluna e bloco.
+### Integrante 1 — Prolog: estado, movimentação e resolvedor
 
-O visual fica todo em `frontend/src/style.css`. O Elm usa classes
-semânticas (`board`, `cell--selected`, `number-key`), e o CSS as define com
-o `@apply` do [Tailwind](https://tailwindcss.com) e os componentes do
-[daisyUI](https://daisyui.com). O arquivo é comentado seção por seção e
-mostra várias técnicas de CSS moderno, como variáveis, `color-mix()`,
-container queries, `:has()`, `@property` e máscaras. O [Vite](https://vite.dev) serve o frontend e
-recompila o Elm a cada vez que você salva um arquivo.
+**Responsabilidade principal:** construir o estado do jogo, implementar a movimentação básica e desenvolver a busca que encontra uma sequência de ações para vencer.
 
-O código está cheio de comentários explicando construções de cada linguagem.
-Vale ler os três arquivos Elm e o `sudoku.pl` do começo ao fim.
+**Tarefas:**
 
-## Requisitos
+- Definir a representação do estado: posição do cavaleiro, saída, muralhas, arqueiros, decretos ativos e turno atual.
+- Criar predicados auxiliares para validar posições, verificar limites do tabuleiro e identificar casas ocupadas.
+- Implementar as ações básicas `Andar` e `Esperar`.
+- Implementar o movimento das muralhas: deslocamento de uma casa por turno e inversão da direção ao atingir um limite ou obstáculo, conforme as regras definidas pelo grupo.
+- Definir, junto ao Integrante 2, a assinatura de `move/3` e a ordem das etapas de um turno. O predicado deve relacionar estado, ação e novo estado.
+- Implementar `solve/2` usando busca em profundidade iterativa ou outra estratégia acordada pelo grupo, retornando uma sequência de ações que leve à vitória.
+- Evitar ciclos e estados repetidos durante a busca e definir um limite de profundidade adequado aos puzzles 6x6.
+- Criar testes PLUnit para movimentação, limites do tabuleiro, espera, deslocamento das muralhas, casos de bloqueio e puzzles básicos solucionáveis.
+- Medir o comportamento da busca nos puzzles escolhidos e registrar limitações relevantes.
 
-- [SWI-Prolog](https://www.swi-prolog.org/Download.html) 9.2 ou mais novo
-  (o comando `swipl` precisa estar no PATH);
-- [uv](https://docs.astral.sh/uv/) para o Python (ele instala o Python certo
-  sozinho);
-- [Node.js](https://nodejs.org) 20 ou mais novo, com `npm`.
+**Entregas esperadas:**
 
-O compilador do Elm é instalado pelo `npm`, dentro de `frontend/node_modules`.
-Não precisa instalar nada globalmente.
+- Módulo Prolog responsável pela representação do estado, movimentação básica e busca.
+- Testes PLUnit da camada básica e de `solve/2`.
+- Descrição das decisões de representação do estado e da estratégia de busca para o relatório.
 
-No Debian/Ubuntu, a versão do SWI-Prolog no `apt` pode ser antiga. O PPA
-oficial resolve: `sudo add-apt-repository ppa:swi-prolog/stable`. Se o
-`uv sync` falhar ao instalar o `janus-swi`, quase sempre é porque ele não
-achou o `swipl`. Confira com `swipl --version`.
+**Critério de conclusão:** os movimentos básicos funcionam isoladamente no `swipl` e `solve/2` encontra uma sequência válida nos puzzles básicos sem entrar em ciclos nos casos testados.
 
-## Como rodar
+### Integrante 2 — Prolog: arqueiros, ameaças e mecânicas especiais
 
-```sh
-make install    # instala as dependências (uma vez só)
-make dev        # sobe backend e frontend
-```
+**Responsabilidade principal:** implementar as regras táticas que tornam os puzzles interessantes e integrá-las ao motor de movimentação e à busca.
 
-Abra http://localhost:5173. A documentação interativa da API fica em
-http://localhost:8000/docs, e dá para testar as rotas por lá.
+**Tarefas:**
 
-Sem `make`, abra dois terminais:
+- Implementar a trajetória das flechas: o arqueiro atira em linha reta até encontrar a primeira muralha ou o limite aplicável.
+- Implementar `threatens/2` ou predicado equivalente para determinar quais casas estão ameaçadas no estado atual.
+- Implementar os efeitos dos decretos das muralhas: bloquear ou refletir a flecha.
+- Implementar a reescrita de decretos, incluindo a validação dos decretos disponíveis.
+- Implementar a ação `Empurrar`, incluindo o deslocamento de um ou dois espaços conforme o decreto ativo e a eliminação do arqueiro quando ele for empurrado contra uma muralha ou outro inimigo.
+- Integrar as ameaças ao resultado do turno: derrota ao terminar em uma casa ameaçada e vitória ao alcançar a saída dentro do limite.
+- Implementar `hint/2`, aproveitando `solve/2` para devolver a próxima ação sugerida e uma justificativa compreensível.
+- Trabalhar junto ao Integrante 1 para que as regras especiais sejam chamadas pelo mesmo fluxo de transição, sem criar uma segunda versão do estado.
+- Criar testes PLUnit para flechas, bloqueios, reflexões, reescrita, empurrões, eliminação de arqueiros, vitória, derrota e dicas.
 
-```sh
-# terminal 1
-cd backend
-uv sync
-uv run fastapi dev app/main.py
+**Entregas esperadas:**
 
-# terminal 2
-cd frontend
-npm install
-npm run dev
-```
+- Módulo Prolog das mecânicas táticas e especiais.
+- Implementação de `hint/2` e testes PLUnit correspondentes.
+- Explicação, para o relatório, de como as relações lógicas determinam ameaças e ações válidas.
 
-Os dois servidores recarregam sozinhos quando você salva um arquivo. O Vite
-repassa tudo que começa com `/api` para o backend na porta 8000 (veja
-`frontend/vite.config.js`).
+**Critério de conclusão:** as mecânicas especiais funcionam em conjunto com `move/3` e `solve/2`, e possuem testes para situações válidas e inválidas.
 
-## Mudando o visual
+**Observação:** `count_solutions/3` e `generate/2` são extensões. Só devem ser iniciados depois que o resolvedor, a dica, os cinco puzzles manuais e a integração principal estiverem estáveis. A implementação pode ser dividida entre os Integrantes 1 e 2.
 
-O projeto traz dois arquivos de estilo, com as mesmas classes:
+### Integrante 3 — Elm: domínio, tipos e comunicação com a API
 
-- `style.css` é o visual completo, com temas próprios, fontes, gradientes,
-  animações e várias técnicas de CSS moderno;
-- `style-simples.css` é uma versão minimalista, quase só com `@apply` do
-  Tailwind e componentes do daisyUI. É mais fácil de entender e de
-  modificar.
+**Responsabilidade principal:** modelar o domínio do jogo em Elm e definir como os dados recebidos da API são convertidos para tipos seguros da aplicação.
 
-Para trocar de um para o outro, mude o `import` no início de
-`frontend/src/main.js`. O Elm não muda.
+**Tarefas:**
 
-No visual completo, abra `frontend/src/style.css` e procure a seção **4. VARIÁVEIS DE
-PERSONALIZAÇÃO**. Dá para mudar muita coisa só trocando valores, sem
-escrever CSS novo:
+- Criar ou adaptar `Castle.elm` para representar posições, direções, cavaleiro, muralhas, arqueiros, decretos, ações e estado da partida.
+- Utilizar *custom types* para representar ações, decretos e situações do jogo, evitando combinações inválidas de `Bool` e valores soltos.
+- Implementar funções puras para consultas locais do domínio, como verificar se uma posição está dentro do tabuleiro e preparar a previsão do próximo turno. Essa previsão serve à interface; o Prolog continua sendo a autoridade para validar e aplicar a jogada.
+- Definir, junto aos Integrantes 1 e 2, os tipos Elm que correspondem ao estado, às ações e aos eventos do Prolog.
+- Criar ou adaptar `Api.elm` com os tipos de requisição, comandos HTTP e decoders JSON para estado, solução, dica e eventos.
+- Tratar respostas malformadas com `Result`/`Maybe` e mensagens de erro explícitas, sem ocultar falhas usando valores padrão genéricos.
+- Criar exemplos de JSON válidos e inválidos para validar os decoders.
+- Documentar as decisões de modelagem funcional e as fronteiras entre domínio puro e comunicação HTTP.
 
-- a fonte do título, a fonte dos números e o peso de cada tipo de número;
-- a cor e o fundo que indicam a origem do número (pista, jogador ou Prolog);
-- o tamanho do tabuleiro e do painel, a espessura das linhas e o arredondamento;
-- as cores de cada estado de casa (selecionada, em conflito, mesmo número);
-- o gradiente do fundo, a intensidade do granulado e da grade de pontos;
-- o efeito de vidro dos painéis e a velocidade das animações (`--speed`).
+**Entregas esperadas:**
 
-As cores principais vêm dos temas `light` e `dark` do daisyUI, com as cores
-redefinidas na seção 2.
-O botão sol/lua do cabeçalho troca entre eles com o `theme-controller` do
-daisyUI, que funciona só com CSS. Na primeira visita vale a preferência do
-sistema operacional; depois, o `main.js` guarda a escolha no `localStorage`
-e a entrega ao Elm como *flag* na inicialização.
-Para trocar uma fonte, instale outra do [Fontsource](https://fontsource.org)
-(`npm install @fontsource-variable/NOME`) e troque o `@import`
-correspondente na seção 1.
+- `Castle.elm` com o modelo de domínio e funções puras.
+- `Api.elm` com os tipos, decoders e comandos HTTP.
+- Exemplos de dados usados para testar os decoders.
 
-## Brincando com o Prolog direto no terminal
+**Critério de conclusão:** o domínio compila, os tipos representam explicitamente as regras principais e a API converte corretamente respostas válidas e inválidas para valores Elm.
 
-Não precisa do resto do sistema para testar o Prolog:
+### Integrante 4 — Elm: Arquitetura Elm e controle da partida
 
-```
-$ swipl backend/prolog/sudoku.pl
-?- example_puzzle(P), solve(P, S), print_grid(S).
-?- generate(hard, P), print_grid(P).
-?- example_puzzle(P), count_solutions(P, 10, N).
-```
+**Responsabilidade principal:** controlar o fluxo da aplicação, as interações do jogador e as transições entre as fases do jogo.
 
-Esse é o jeito mais rápido de desenvolver a parte lógica. Só depois de o
-predicado funcionar no `swipl` vale a pena ligá-lo ao Python.
+**Tarefas:**
 
-## Problemas comuns
+- Implementar a estrutura `Model`, `Msg`, `update`, `subscriptions` e a inicialização em `Main.elm`.
+- Controlar as fases da partida, por exemplo: jogo parado, partida em andamento, escolha de decreto, animação, vitória e derrota.
+- Tratar as mensagens do usuário: selecionar uma casa, andar, esperar, empurrar, escolher um decreto, pedir dica e reiniciar a partida.
+- Conectar as mensagens e comandos definidos em `Api.elm` aos eventos da interface.
+- Impedir ações durante a animação e impedir a escolha de decretos que não estejam disponíveis.
+- Controlar a sequência de eventos retornados pelo Prolog para que a interface os apresente na ordem correta.
+- Tratar carregamento, sucesso e falha das requisições sem deixar a aplicação em um estado inconsistente.
+- Coordenar com os Integrantes 3 e 5 as assinaturas das mensagens e as propriedades necessárias para a renderização.
 
-**`ImportError: libswipl.so.9: cannot open shared object file`** ao subir o
-backend ou rodar os testes. O pacote `janus-swi` é compilado contra uma versão
-específica do SWI-Prolog. Seu sistema pode ter algum problema de compatibilidade
-que necessita de compilação manual. Recompile o pacote a partir do código-fonte,
-ignorando o cache:
+**Entregas esperadas:**
 
-```sh
-cd backend
-uv sync --reinstall-package janus-swi --no-binary-package janus-swi --no-cache
-```
+- `Main.elm` com Model, Msg, update, subscriptions e fluxo de partida.
+- Controle da fila/ordem dos eventos e das fases de jogo.
+- Registro das decisões da Arquitetura Elm para o relatório.
 
-## Testes
+**Critério de conclusão:** os principais fluxos da partida são controlados pela Arquitetura Elm e não é possível executar ações incompatíveis com a fase atual.
 
-```sh
-make test           # tudo
-make test-prolog    # só os testes em Prolog (plunit)
-make test-backend   # só os testes da API (pytest)
-```
+### Integrante 5 — Elm: interface visual, animações e integração Python
 
-## API
+**Responsabilidade principal:** construir a apresentação visual do jogo e fazer a comunicação entre o frontend e o Prolog funcionar de ponta a ponta.
 
-Todas as rotas recebem e devolvem JSON. Um tabuleiro é uma lista de 9 linhas
-com 9 inteiros cada, e 0 é casa vazia.
+**Tarefas:**
 
-| Rota                 | Corpo enviado              | Resposta                           |
-| -------------------- | -------------------------- | ---------------------------------- |
-| `POST /api/generate` | `{"difficulty": "medium"}` | `{"board": [[...], ...]}`          |
-| `POST /api/solve`    | `{"board": [[...], ...]}`  | `{"board": [[...], ...]}`          |
-| `POST /api/hint`     | `{"board": [[...], ...]}`  | `{"row": 0, "col": 4, "value": 7}` |
+- Criar os componentes visuais do tabuleiro 6x6, cavaleiro, saída, muralhas, arqueiros, indicadores de ameaça e painel de decretos.
+- Criar ou adaptar `View.elm` (ou separar componentes equivalentes) para manter a renderização organizada e independente da lógica de domínio.
+- Implementar o estilo visual em `style.css`, mantendo as classes e os componentes organizados.
+- Implementar a apresentação visual dos eventos controlados pelo Integrante 4: movimento do cavaleiro, deslocamento de muralhas, disparo de flechas, remoção de arqueiros, alteração de decreto, vitória e derrota.
+- Implementar a ponte Python com Janus e FastAPI (`prolog.py` e `main.py`), expondo os predicados Prolog como rotas HTTP.
+- Manter Python como camada de integração: converter dados, chamar o Prolog e devolver respostas. As regras do jogo devem permanecer em Prolog, e o código Python deve continuar pequeno para não deslocar a lógica para uma linguagem que não é avaliada.
+- Alinhar com os Integrantes 1, 2 e 3 o formato JSON de entrada e saída antes de finalizar as rotas.
+- Criar ou adaptar os testes da API e executar testes de integração entre Elm, FastAPI e Prolog.
+- Reunir as instruções gerais para instalar, executar e testar o projeto em uma máquina limpa.
 
-Quando o tabuleiro não tem solução, `solve` e `hint` respondem com status 422
-e `{"detail": "mensagem"}`. `hint` também responde 422 quando o tabuleiro já
-está completo. O Elm mostra essa mensagem na tela.
+**Entregas esperadas:**
 
-## Entrega
+- Componentes visuais e `style.css`.
+- `View.elm` ou módulos equivalentes de apresentação.
+- Rotas FastAPI e ponte Janus funcionais.
+- Testes de API/integração e instruções de execução.
 
-A entrega acontece pelo GitHub Classroom, em duas atividades:
+**Critério de conclusão:** o usuário consegue iniciar uma partida, executar ações pela interface, receber o resultado do Prolog e visualizar os eventos sem precisar executar consultas manualmente.
 
-1. **Repositório do grupo.** Um por grupo, com o código do projeto e o
-   `RELATORIO.md` preenchido. Este arquivo é o template do relatório:
-   preencha todas as seções (as instruções estão em comentários dentro do
-   próprio arquivo e não aparecem quando ele é visualizado).
-2. **Repositório individual.** Um por aluno, com a avaliação 360 graus dos
-   colegas em `avaliacao-360/<sua-matricula>.md`, copiada de
-   `avaliacao-360/TEMPLATE.md`. Esse repositório pode partir deste template
-   ou do código final do grupo, tanto faz. Só você e o professor leem o que
-   está nele.
+### 2.1 Equilíbrio esperado
 
-Antes de entregar, confira a forma dos documentos com o validador:
+A divisão deixa duas pessoas responsáveis pelo núcleo Prolog e três pelo Elm, acompanhando o peso maior do Elm na avaliação. As responsabilidades foram agrupadas para que todos tenham implementação, testes e documentação — não apenas tarefas auxiliares.
 
-```sh
-make validar                                                # repositório do grupo
-uv run scripts/validar_entrega.py avaliacao-360/<matricula>.md   # repositório individual
+| Integrante | Núcleo principal | Esforço esperado |
+|---|---|---:|
+| 1 | Estado, movimentação básica, muralhas e busca Prolog | Aproximadamente 20% do esforço do grupo |
+| 2 | Arqueiros, ameaças, decretos, empurrão e dicas Prolog | Aproximadamente 20% do esforço do grupo |
+| 3 | Domínio Elm, tipos, funções puras e decoders/API Elm | Aproximadamente 20% do esforço do grupo |
+| 4 | Arquitetura Elm, controle da partida e sequência de eventos | Aproximadamente 20% do esforço do grupo |
+| 5 | Interface Elm, animações, CSS e ponte Python/FastAPI | Aproximadamente 20% do esforço do grupo |
+
+Esses percentuais são uma meta de distribuição, não uma medição automática. Se uma mecânica opcional for cortada, o grupo deve redistribuir tarefas de teste, revisão e integração para manter a contribuição de todos equilibrada.
+
+---
+
+## 3. Como as partes devem se comunicar
+
+Para evitar retrabalho, o grupo deve definir o contrato entre Prolog, Python e Elm antes de cada integrante implementar sua parte isoladamente.
+
+### 3.1 Formato do estado
+
+O estado deve representar, no mínimo:
+
+- posição do cavaleiro;
+- posição da saída;
+- posição, direção e comportamento de cada muralha;
+- posição, direção e situação de cada arqueiro;
+- decretos ativos;
+- número do turno e limite de turnos;
+- situação da partida: em andamento, vitória ou derrota.
+
+Escolham uma única convenção de coordenadas para o JSON. Recomenda-se usar linhas e colunas de `0` a `5` na API e fazer qualquer conversão necessária dentro da integração Prolog/Python.
+
+### 3.2 Formato das ações
+
+O grupo deve padronizar os nomes e os dados das ações antes de criar os decoders. Uma proposta:
+
+```json
+{ "type": "step", "direction": "up" }
+{ "type": "wait" }
+{ "type": "push", "direction": "right" }
+{ "type": "rewrite", "decree": { "type": "wall", "effect": "reflect" } }
 ```
 
-Ele aponta comentários de instrução que sobraram, campos entre colchetes não
-preenchidos, tabelas malformadas, seções e subseções faltando, arquivos
-citados que não existem, notas fora da escala, divisões de esforço que não
-somam 100%, roteiro da apresentação acima de 15 minutos e integrantes que
-aparecem numa tabela e não em outra. Também avisa quando um colega recebeu
-nota 1, 2 ou 5 e ficou sem comentário. Erros impedem a entrega; avisos
-merecem uma conferida.
+Os nomes acima são uma proposta de contrato, não uma exigência do professor. O importante é que Prolog, Python e Elm usem exatamente o mesmo significado.
 
-Os critérios de avaliação, com a rubrica da nota do grupo, a fórmula da
-nota individual e os prazos (18/11 sem desconto; 23/11 e 30/11 com
-desconto), estão em `AVALIACAO.md`.
+### 3.3 Resposta de uma jogada
 
-### Ferramentas do professor
+A resposta de uma jogada deve devolver o novo estado e uma lista ordenada de eventos. A interface usará os eventos para animar o turno.
 
-Os scripts em `scripts/` cobrem a correção de ponta a ponta: baixar as
-entregas do GitHub Classroom, fazer a triagem de código suspeito, medir,
-preencher a rubrica e agregar as avaliações 360 em notas. Os alunos não
-precisam deles. O fluxo e o uso de cada um estão em `scripts/README.md`.
+Exemplo ilustrativo:
 
-## Estrutura
-
-```
-backend/
-  prolog/sudoku.pl        regras, resolvedor, gerador e dica
-  prolog/test_sudoku.pl   testes plunit
-  app/prolog.py           ponte Python → Prolog (janus)
-  app/main.py             rotas HTTP (FastAPI)
-  tests/test_api.py       testes da API
-frontend/
-  src/Main.elm            Arquitetura Elm: estado, eventos, tela
-  src/Sudoku.elm          tipos e regras do tabuleiro
-  src/Api.elm             HTTP e JSON
-  src/main.js             inicia o Elm e lembra o tema escolhido
-  src/style.css           visual completo: temas, variáveis, componentes
-  src/style-simples.css   visual minimalista (mesmas classes)
-  vite.config.js          plugins e proxy para o backend
-Makefile                  atalhos (install, dev, test, validar)
-RELATORIO.md              template do relatório de entrega
-AVALIACAO.md              critérios de avaliação (rubrica e nota individual)
-avaliacao-360/TEMPLATE.md template da avaliação 360 graus (individual)
-scripts/validar_entrega.py valida a forma dos documentos de entrega
-scripts/                  (professor) baixar, auditar, medir, rubrica, agregar;
-                          veja scripts/README.md
+```json
+{
+  "state": { "...": "novo estado do jogo" },
+  "events": [
+    { "type": "knight_moved" },
+    { "type": "wall_moved" },
+    { "type": "arrow_fired" }
+  ],
+  "status": "playing"
+}
 ```
 
-## Adaptando para o seu projeto
+A lista real de eventos e seus campos deve ser definida em conjunto. Evitem que o Elm tenha que deduzir o que aconteceu comparando dois estados quando o Prolog já pode informar os eventos.
 
-Para trocar o Sudoku por outro problema, o caminho costuma ser este:
+### 3.4 Rotas sugeridas
 
-1. Escreva e teste os predicados no `swipl`, num arquivo `.pl` novo.
-2. Em `app/prolog.py`, carregue o arquivo com `janus.consult` e crie uma
-   função Python para cada predicado, usando `janus.query_once`.
-3. Em `app/main.py`, crie uma rota para cada função.
-4. No Elm, crie os tipos do seu domínio, os decoders JSON em `Api.elm` e as
-   telas em `Main.elm`.
+As rotas podem seguir este contrato inicial:
 
-Uma dica sobre o janus: o dicionário que `query_once` devolve tem uma chave
-para cada variável da consulta e a chave `truth`, que diz se a consulta teve
-sucesso. Strings do Python chegam no Prolog como strings, não como átomos.
-Veja como `generate` usa `atom_string/2` em `prolog.py`. No sentido inverso,
-átomos viram strings e listas viram listas, mas termos compostos como
-`dica(1, 2, 3)` não passam: por isso `hint/2` devolve uma lista
-`[Linha, Coluna, Valor]`.
+| Rota | Responsabilidade |
+|---|---|
+| `POST /api/move` | Receber estado e ação; devolver novo estado e eventos. |
+| `POST /api/solve` | Receber um puzzle e devolver uma sequência de ações que o resolve. |
+| `POST /api/hint` | Receber o estado atual e devolver a próxima ação sugerida e sua justificativa. |
+| `POST /api/generate` | Gerar ou selecionar um puzzle, somente se o gerador for implementado. |
 
-## Ideias para estender este exemplo
+A rota `/api/generate` é opcional no escopo inicial. O grupo pode carregar os cinco puzzles manuais sem geração automática.
 
-- Marcações de centro, além das de canto (outro construtor em `InputMode`).
-- Pedir ao Prolog todos os candidatos de cada casa e preencher as marcações
-  automaticamente.
-- Cronômetro e placar de melhores tempos.
-- Um Prolog que explica a dica ("só o 7 cabe nesta linha") em vez de só
-  revelar o número.
-- Níveis de dificuldade medidos pelas técnicas necessárias para resolver,
-  e não pela quantidade de pistas.
-- Variantes: Sudoku com restrições de cavalo ou rei ou damas para os 9. Sudoku
-  variantes com termômetros, restrições de vizinhos, operações matemáticas, etc.
-  Sudoku 4x4 ou 16x16, Killer Sudoku, Sudoku diagonal. Em Prolog, quase sempre
-  basta adicionar restrições.
-- Outros quebra-cabeças que combinam bem com CLP(FD): N-rainhas, Hitori, KenKen,
-  Kakuro, Nonogram, criptoaritmética (estilo SEND + MORE = MONEY). Melhor ainda:
-  misture jogos conhecidos ou invente seu próprio jogo/quebra cabeça!
+---
+
+## 4. Prioridade de implementação
+
+O projeto deve ser desenvolvido em camadas. A próxima camada só deve começar quando a anterior estiver jogável e testada.
+
+| Prioridade | Camada | O que precisa funcionar |
+|---|---|---|
+| 1 — Essencial | Base | Tabuleiro 6x6, cavaleiro, saída, muralhas móveis, arqueiros de direção fixa, andar, esperar, cálculo de ameaças, vitória/derrota e fluxo básico na interface. |
+| 2 — Essencial para a identidade do jogo | Decretos | Reescrever o comportamento das muralhas e aplicar a nova regra nos turnos seguintes. |
+| 3 — Importante, mas pode ser cortada | Empurrar | Empurrar arqueiros e eliminá-los quando atingirem muralha ou outro inimigo. |
+| 4 — Extra | Eco | A sombra copia ou espelha uma ação anterior. Implementar somente se todo o restante estiver estável. |
+| 5 — Extra | Contagem e geração | `count_solutions/3` e `generate/2`; podem ser substituídos pelos cinco puzzles manuais previamente testados. |
+
+**Ordem de corte se o prazo apertar:** Eco → Empurrar → `count_solutions/3` → `generate/2`.
+
+Não cortem os testes da camada básica, a integração ou a capacidade de demonstrar uma partida completa. É melhor entregar poucos puzzles que funcionam do que muitas mecânicas incompletas.
+
+---
+
+## 5. Testes e critérios de conclusão do grupo
+
+Cada integrante é responsável por testar a própria parte. Além disso, todos devem participar dos testes integrados.
+
+### Testes Prolog
+
+- O arquivo Prolog carrega no `swipl` sem avisos relevantes.
+- Há testes PLUnit para movimentos válidos e inválidos.
+- Há testes para o movimento das muralhas e para o cálculo de ameaças.
+- Há testes para cada decreto e para o empurrão, caso implementado.
+- Há testes para puzzle solucionável, sem solução e para os casos especiais previstos.
+- `solve/2` não entra em ciclos nos puzzles de demonstração.
+
+### Testes Elm
+
+- `elm make` compila sem erros.
+- `elm-format` foi aplicado.
+- Os tipos representam explicitamente ações, decretos e fases da partida.
+- Não é possível executar uma ação durante a animação.
+- Respostas inválidas ou falhas HTTP são apresentadas ao usuário, sem travar a aplicação.
+
+### Teste integrado
+
+O grupo deve conseguir demonstrar, no mínimo:
+
+1. iniciar um dos puzzles manuais;
+2. andar e esperar;
+3. observar a movimentação das muralhas e a atualização das ameaças;
+4. reescrever um decreto;
+5. vencer ou perder uma partida;
+6. solicitar uma dica, se `hint/2` estiver integrado.
+
+Se o empurrão estiver implementado, incluam também uma demonstração dessa mecânica.
+
+---
+
+## 6. Relatório e apresentação
+
+O relatório não deve ficar sob responsabilidade exclusiva de um integrante. Cada pessoa escreve a parte correspondente ao código que desenvolveu e todos revisam o documento final.
+
+| Integrante | Contribuição principal para o relatório |
+|---|---|
+| 1 | Representação do estado, movimentação básica, movimento das muralhas, `solve/2` e testes. |
+| 2 | Ameaças, arqueiros, decretos, empurrão (se implementado), `hint/2` e testes das mecânicas. |
+| 3 | Tipos Elm, domínio puro, decoders JSON, comunicação HTTP e decisões de modelagem funcional. |
+| 4 | Arquitetura Elm, estados da aplicação, mensagens, fluxo da partida e controle dos eventos. |
+| 5 | Componentes visuais, animações, CSS, FastAPI/Janus, integração e instruções de execução. |
+
+Cada integrante também deve:
+
+- registrar sua contribuição real na seção de participação do grupo;
+- escrever sua reflexão individual sobre o uso de Prolog e Elm;
+- declarar corretamente o uso de ferramentas de IA, conforme as instruções do relatório;
+- revisar as referências a `arquivo:linha` da sua parte;
+- conseguir explicar o código que desenvolveu ou revisou.
+
+Na apresentação de até 15 minutos, todos devem falar. Uma divisão possível é reservar aproximadamente 2 minutos para cada integrante e deixar o restante para a demonstração integrada e perguntas.
+
+---
+
+## 7. Combinados para manter a divisão justa
+
+1. **Cada integrante implementa e testa.** Não vale considerar uma tarefa concluída apenas porque o código compila.
+2. **A integração é compartilhada.** O Integrante 5 coordena a ponte e os testes integrados, mas os demais devem ajudar a depurar problemas nas próprias partes.
+3. **Não concentrem a documentação em uma pessoa.** Cada responsável documenta suas decisões e o Integrante 5 reúne as instruções gerais de execução.
+4. **Façam revisão cruzada.** Os Integrantes 1 e 2 revisam juntos a integração das regras Prolog e da busca; os Integrantes 3 e 4 revisam os tipos e o fluxo Elm; o Integrante 5 verifica os contratos HTTP/JSON e a integração. Todos revisam o sistema completo.
+5. **Avisem cedo sobre bloqueios.** Se uma tarefa depender de outra, combinem primeiro a assinatura dos predicados, os tipos Elm ou o JSON. Não esperem terminar tudo para integrar.
+6. **Não adicionem extras antes do núcleo funcionar.** O gerador automático, o Eco e efeitos visuais elaborados vêm depois da partida básica completa.
+
+## 8. Checklist final de entrega
+
+- [ ] O projeto inicia seguindo as instruções do README.
+- [ ] O Prolog carrega sem avisos relevantes.
+- [ ] Os testes PLUnit passam.
+- [ ] O Elm compila e está formatado com `elm-format`.
+- [ ] Os testes da API passam.
+- [ ] A partida pode ser jogada pela interface, sem consultas manuais no terminal.
+- [ ] Os casos de borda prometidos no relatório foram testados.
+- [ ] O Python contém apenas integração, sem regras centrais do jogo.
+- [ ] O `RELATORIO.md` está preenchido e revisado por todos.
+- [ ] A seção de uso de IA está declarada corretamente.
+- [ ] A apresentação foi ensaiada e respeita o limite de 15 minutos.
+- [ ] Cada integrante consegue explicar as partes que desenvolveu.
+- [ ] O validador do repositório não aponta erros.
+
+---
+
+## 9. Observação sobre a divisão
+
+Esta divisão é uma proposta inicial baseada na descrição do Castelo Inquieto e na estrutura do repositório-modelo. Ela não substitui a organização final do grupo. Ao iniciar, os cinco integrantes devem confirmar os contratos de dados e os limites de cada módulo. Se uma mecânica opcional for cortada, redistribuam também os testes e a documentação relacionados a ela, em vez de deixar uma pessoa com tarefas extras sem necessidade.
