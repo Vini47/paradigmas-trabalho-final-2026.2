@@ -41,6 +41,7 @@ import Castle
 import Html exposing (Html, button, div, li, ol, p, progress, span, text, ul)
 import Html.Attributes as Attr exposing (attribute, class, classList, disabled, value)
 import Html.Events exposing (onClick)
+import Html.Keyed as Keyed
 
 
 
@@ -49,19 +50,133 @@ import Html.Events exposing (onClick)
 
 {-| O tabuleiro 6x6 da partida, com a legenda das peças embaixo, ou o convite
 para escolher um puzzle quando ainda não há partida.
+
+`turnEvents` são os eventos do último turno. Eles viram marcas nas casas
+(de onde a peça saiu, por onde a flecha passou...), e o CSS anima essas
+marcas uma vez.
+
+O tabuleiro fica dentro de um `Html.Keyed`, com o número do turno como chave.
+Quando o turno muda, a chave muda, e o Elm cria o tabuleiro de novo em vez de
+reaproveitar os elementos. Elemento novo começa as animações do zero; sem
+isso, uma peça que se move duas vezes seguidas para o mesmo lado animaria só
+na primeira.
+
 -}
-board : Maybe Game -> Html msg
-board maybeGame =
+board : Maybe Game -> List Event -> Html msg
+board maybeGame turnEvents =
     case maybeGame of
         Just game ->
             div [ class "board-area" ]
-                [ div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
-                    (List.map (viewCell game) Castle.allPositions)
+                [ Keyed.node "div"
+                    [ class "board-frame" ]
+                    [ ( String.fromInt game.state.turn, viewBoard game turnEvents ) ]
                 , legend
                 ]
 
         Nothing ->
             div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
+
+
+viewBoard : Game -> List Event -> Html msg
+viewBoard game turnEvents =
+    div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
+        (List.map (\position -> viewCell game (cellMarks game turnEvents position) position) Castle.allPositions
+            ++ [ viewBanner game.state.status ]
+        )
+
+
+{-| Selo de vitória ou derrota por cima do tabuleiro. O motivo da derrota
+continua no painel (`outcome`); aqui é só o aviso visual.
+-}
+viewBanner : Status -> Html msg
+viewBanner gameStatus =
+    case gameStatus of
+        Playing ->
+            text ""
+
+        Won ->
+            div [ class "board-banner board-banner--won", attribute "aria-hidden" "true" ] [ text "Vitória!" ]
+
+        Lost ->
+            div [ class "board-banner board-banner--lost", attribute "aria-hidden" "true" ] [ text "Derrota" ]
+
+
+{-| O que uma casa mostra sobre o último turno. Cada evento do Prolog vira
+zero ou mais marcas, conforme a casa em que aconteceu.
+-}
+type Mark
+    = Arrived Int Int
+    | Departed
+    | Bounced
+    | ArrowStep Int
+    | Removed
+    | Waited
+
+
+{-| `Arrived dr dc`: uma peça chegou aqui vindo de `dr` linhas e `dc` colunas
+de distância. O CSS usa essa diferença para fazer a peça sair da casa antiga
+e deslizar até esta.
+-}
+cellMarks : Game -> List Event -> Position -> List Mark
+cellMarks game turnEvents here =
+    List.concatMap (eventMarks game here) turnEvents
+
+
+eventMarks : Game -> Position -> Event -> List Mark
+eventMarks game here event =
+    case event of
+        KnightMoved from to ->
+            movedMarks here from to
+
+        WallMoved from to ->
+            movedMarks here from to
+
+        ArcherPushed from to ->
+            movedMarks here from to
+
+        WallBounced at _ ->
+            when (at == here) Bounced
+
+        ArrowFired _ path ->
+            List.indexedMap Tuple.pair path
+                |> List.filter (\( _, cell ) -> cell == here)
+                |> List.map (\( step, _ ) -> ArrowStep step)
+
+        ArcherRemoved at ->
+            when (at == here) Removed
+
+        KnightWaited ->
+            when (game.state.knight == here) Waited
+
+        DecreeRewritten _ ->
+            []
+
+        GameWon ->
+            []
+
+        GameLost _ ->
+            []
+
+
+movedMarks : Position -> Position -> Position -> List Mark
+movedMarks here from to =
+    if here == to then
+        [ Arrived (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else if here == from then
+        [ Departed ]
+
+    else
+        []
+
+
+when : Bool -> Mark -> List Mark
+when condition mark =
+    if condition then
+        [ mark ]
+
+    else
+        []
 
 
 {-| O que cada desenho do tabuleiro quer dizer. Usa as mesmas peças das
@@ -77,31 +192,113 @@ legend =
                 ]
     in
     ul [ class "legend", attribute "aria-label" "Legenda" ]
-        [ item "cell--knight" (viewPiece KnightPiece) "Cavaleiro"
-        , item "cell--exit" (viewPiece ExitPiece) "Saída"
-        , item "cell--wall" (viewPiece (WallPiece Right)) "Muralha (anda na direção da seta)"
-        , item "cell--archer" (viewPiece (ArcherPiece Right)) "Arqueiro (atira na direção da seta)"
+        [ item "cell--knight" (viewPiece [] KnightPiece) "Cavaleiro"
+        , item "cell--exit" (viewPiece [] ExitPiece) "Saída"
+        , item "cell--wall" (viewPiece [] (WallPiece Right)) "Muralha (anda na direção da seta)"
+        , item "cell--archer" (viewPiece [] (ArcherPiece Right)) "Arqueiro (atira na direção da seta)"
         , item "cell--threatened" [] "Casa ameaçada por flecha"
         ]
 
 
-viewCell : Game -> Position -> Html msg
-viewCell game position =
+viewCell : Game -> List Mark -> Position -> Html msg
+viewCell game marks position =
     let
         piece =
             Castle.pieceAt game.state position
 
         threatened =
             Castle.isThreatened game position
+
+        arrival =
+            List.filterMap arrivedFrom marks |> List.head
+
+        pieceAttributes =
+            case arrival of
+                Just ( dr, dc ) ->
+                    [ class "piece--arrived"
+                    , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+                    ]
+
+                Nothing ->
+                    []
     in
     div
-        [ class "cell"
-        , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
-        , classList [ ( "cell--threatened", threatened ) ]
-        , attribute "role" "img"
-        , attribute "aria-label" (cellLabel position piece threatened)
-        ]
-        (Maybe.map viewPiece piece |> Maybe.withDefault [])
+        ([ class "cell"
+         , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
+         , classList
+            [ ( "cell--threatened", threatened )
+            , ( "cell--departed", List.member Departed marks )
+            , ( "cell--bounced", List.member Bounced marks )
+            , ( "cell--waited", List.member Waited marks )
+            ]
+         , attribute "role" "img"
+         , attribute "aria-label" (cellLabel position piece threatened)
+         ]
+            ++ arrowAttributes marks
+        )
+        ((Maybe.map (viewPiece pieceAttributes) piece |> Maybe.withDefault [])
+            ++ (if List.member Removed marks then
+                    [ viewRemovedArcher ]
+
+                else
+                    []
+               )
+        )
+
+
+arrivedFrom : Mark -> Maybe ( Int, Int )
+arrivedFrom mark =
+    case mark of
+        Arrived dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+{-| Casa no caminho da flecha: `--step` é a posição dela no caminho, e o CSS
+atrasa o brilho de cada casa conforme esse número, para a flecha "andar".
+-}
+arrowAttributes : List Mark -> List (Html.Attribute msg)
+arrowAttributes marks =
+    case List.filterMap arrowStep marks of
+        step :: _ ->
+            [ class "cell--arrow", cssVariables [ ( "--step", step ) ] ]
+
+        [] ->
+            []
+
+
+{-| Variáveis CSS (`--nome`) no atributo `style`. O `Html.Attributes.style`
+do Elm não grava nomes que começam com `--`, então escrevemos o atributo
+inteiro como texto: `style="--dr: 1; --dc: 0"`. Só serve para elementos que
+não têm outro estilo inline.
+-}
+cssVariables : List ( String, Int ) -> Html.Attribute msg
+cssVariables pairs =
+    attribute "style"
+        (pairs
+            |> List.map (\( name, number ) -> name ++ ": " ++ String.fromInt number)
+            |> String.join "; "
+        )
+
+
+arrowStep : Mark -> Maybe Int
+arrowStep mark =
+    case mark of
+        ArrowStep step ->
+            Just step
+
+        _ ->
+            Nothing
+
+
+{-| O arqueiro eliminado já não está no estado; desenhamos uma cópia dele
+que some, com um X por cima.
+-}
+viewRemovedArcher : Html msg
+viewRemovedArcher =
+    span [ class "piece piece--archer piece--removed", attribute "aria-hidden" "true" ] [ text "✕" ]
 
 
 pieceClass : Piece -> String
@@ -121,27 +318,33 @@ pieceClass piece =
 
 
 {-| O desenho de cada peça. O cavaleiro é o símbolo ♞; a saída é um portal
-desenhado em CSS; a muralha é a textura de tijolos da própria casa, com uma
-seta pequena no canto; o arqueiro é uma ficha com uma seta grande, que aponta
-para onde ele atira. Os desenhos são enfeite (`aria-hidden`): quem usa leitor
-de tela ouve o `aria-label` da casa.
+desenhado em CSS; a muralha é um bloco de tijolos com um selo que mostra para
+onde ela anda; o arqueiro é uma ficha com uma seta grande, que aponta para
+onde ele atira. Os desenhos são enfeite (`aria-hidden`): quem usa leitor de
+tela ouve o `aria-label` da casa.
+
+`extra` acrescenta atributos à peça; o tabuleiro usa isso para marcar a peça
+que acabou de chegar.
+
 -}
-viewPiece : Piece -> List (Html msg)
-viewPiece piece =
+viewPiece : List (Html.Attribute msg) -> Piece -> List (Html msg)
+viewPiece extra piece =
+    let
+        pieceSpan modifier content =
+            span (class ("piece " ++ modifier) :: attribute "aria-hidden" "true" :: extra) content
+    in
     case piece of
         KnightPiece ->
-            [ span [ class "piece piece--knight", attribute "aria-hidden" "true" ] [ text "♞" ] ]
+            [ pieceSpan "piece--knight" [ text "♞" ] ]
 
         ExitPiece ->
-            [ span [ class "piece piece--exit", attribute "aria-hidden" "true" ] [] ]
+            [ pieceSpan "piece--exit" [] ]
 
         WallPiece direction ->
-            [ viewArrow "wall-arrow" direction ]
+            [ pieceSpan "piece--wall" [ viewArrow "wall-arrow" direction ] ]
 
         ArcherPiece direction ->
-            [ span [ class "piece piece--archer", attribute "aria-hidden" "true" ]
-                [ viewArrow "archer-arrow" direction ]
-            ]
+            [ pieceSpan "piece--archer" [ viewArrow "archer-arrow" direction ] ]
 
 
 {-| A seta ➤ aponta para a direita; o CSS gira o símbolo conforme a direção
@@ -149,11 +352,7 @@ viewPiece piece =
 -}
 viewArrow : String -> Direction -> Html msg
 viewArrow extraClass direction =
-    span
-        [ class ("arrow " ++ extraClass ++ " " ++ arrowClass direction)
-        , attribute "aria-hidden" "true"
-        ]
-        [ text "➤" ]
+    span [ class ("arrow " ++ extraClass ++ " " ++ arrowClass direction) ] [ text "➤" ]
 
 
 arrowClass : Direction -> String
@@ -212,9 +411,29 @@ pieceName piece =
 
 
 {-| Turno atual, uma barra com os turnos já usados e os decretos em vigor.
+O decreto reescrito no último turno pisca uma vez.
 -}
-status : Game -> Html msg
-status game =
+status : Game -> List Event -> Html msg
+status game turnEvents =
+    let
+        rewritten =
+            List.filterMap
+                (\event ->
+                    case event of
+                        DecreeRewritten decree ->
+                            Just decree
+
+                        _ ->
+                            Nothing
+                )
+                turnEvents
+
+        wallDecree =
+            WallDecree game.state.decrees.wall
+
+        pushDecree =
+            PushDecree game.state.decrees.push
+    in
     div [ class "turn-status" ]
         [ span [ class "turn-status-title" ]
             [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
@@ -227,16 +446,21 @@ status game =
             []
         , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
         , span [ class "panel-label" ] [ text "Decretos em vigor" ]
-        , div [ class "decrees" ]
-            [ viewDecree "decree--wall" "Muralhas" (WallDecree game.state.decrees.wall)
-            , viewDecree "decree--push" "Empurrão" (PushDecree game.state.decrees.push)
+        , Keyed.node "div"
+            [ class "decrees" ]
+            [ ( "wall-" ++ String.fromInt game.state.turn
+              , viewDecree "Muralhas" (List.member wallDecree rewritten) wallDecree
+              )
+            , ( "push-" ++ String.fromInt game.state.turn
+              , viewDecree "Empurrão" (List.member pushDecree rewritten) pushDecree
+              )
             ]
         ]
 
 
-viewDecree : String -> String -> Decree -> Html msg
-viewDecree extraClass title decree =
-    div [ class ("decree " ++ extraClass) ]
+viewDecree : String -> Bool -> Decree -> Html msg
+viewDecree title changed decree =
+    div [ class "decree", classList [ ( "decree--changed", changed ) ] ]
         [ span [ class "decree-title" ] [ text title ]
         , span [ class "decree-value" ] [ text (Castle.decreeLabel decree) ]
         ]

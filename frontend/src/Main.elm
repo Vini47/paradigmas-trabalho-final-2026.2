@@ -365,7 +365,7 @@ view model =
             ]
         , main_ [ class "app-main" ]
             [ div [ class "app-container game" ]
-                [ View.board (Maybe.map .game model.current)
+                [ View.board (Maybe.map .game model.current) model.events
                 , aside [ class "side-panel" ] (viewPanel model)
                 ]
             ]
@@ -481,7 +481,7 @@ viewGamePanel model { game } =
             game.state.status == Playing
     in
     [ View.outcome game model.events
-    , View.status game
+    , View.status game model.events
     , span [ class "panel-label" ] [ text "Jogadas" ]
     , View.actions { locked = model.pending || not playing, onAction = ActionChosen } game.actions
     , span [ class "panel-label" ] [ text "Ajuda" ]
