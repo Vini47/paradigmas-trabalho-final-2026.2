@@ -1,30 +1,43 @@
 module Main exposing (main)
 
-{-| Interface gráfica do Sudoku.
+{-| Interface mínima do Castelo Inquieto: prova de que Elm, FastAPI e Prolog
+conversam. A tela lista os puzzles, mostra o tabuleiro 6x6 e oferece UM botão
+para cada ação que o servidor disse ser legal.
 
 Todo programa Elm interativo segue "A Arquitetura Elm" (The Elm Architecture):
 
   - `Model`: o estado completo da aplicação, num único valor imutável.
-  - `Msg`: tudo o que pode acontecer (cliques, teclas, respostas HTTP...).
+  - `Msg`: tudo o que pode acontecer (cliques, respostas HTTP...).
   - `update`: recebe uma `Msg` e o `Model`, devolve o novo `Model` (e os
     efeitos a executar).
   - `view`: recebe o `Model` e devolve o `Html`. A tela é uma função do estado.
 
 O ciclo é sempre o mesmo: a `view` desenha o `Model`; o usuário interage e
 gera uma `Msg`; o `update` produz um `Model` novo; a `view` desenha de novo.
-Não há variáveis globais nem alterações "escondidas" do estado.
+
+REGRA CENTRAL: o Elm não conhece as regras do jogo. Quem decide quais jogadas
+são legais, quais casas estão ameaçadas e qual é o próximo estado é o Prolog.
+Aqui só desenhamos o que o servidor devolveu (veja `Castle.Game`) e reenviamos
+sempre o último estado recebido, porque o servidor não guarda a partida.
 
 -}
 
-import Api exposing (Difficulty(..))
+import Api
 import Browser
-import Browser.Events
-import Html exposing (Html, aside, button, div, footer, h1, header, input, label, main_, span, text)
+import Castle
+    exposing
+        ( Action
+        , Direction(..)
+        , Event(..)
+        , Game
+        , LossReason
+        , Piece(..)
+        , Position
+        , Status(..)
+        )
+import Html exposing (Html, aside, button, div, footer, h1, header, input, label, li, main_, ol, p, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_, value)
 import Html.Events exposing (onCheck, onClick)
-import Json.Decode as Decode exposing (Decoder)
-import Set exposing (Set)
-import Sudoku exposing (Board, Cell(..), Position)
 
 
 
@@ -41,7 +54,7 @@ main =
         { init = init
         , update = update
         , view = view
-        , subscriptions = subscriptions
+        , subscriptions = \_ -> Sub.none
         }
 
 
@@ -64,45 +77,54 @@ type alias Flags =
     }
 
 
-type alias Model =
-    { board : Board
-    , selected : Maybe Position
-    , difficulty : Difficulty
-    , mode : InputMode
-    , darkTheme : Bool
-    , loading : Bool
-    , error : Maybe String
+{-| Um dado que vem do servidor está sempre em um de três estados. Um tipo
+próprio evita o "booleano de carregando + valor opcional + erro opcional",
+que permite combinações sem sentido (carregando E falhou, por exemplo).
+-}
+type Remote a
+    = Loading
+    | Loaded a
+    | Failed Api.Error
+
+
+{-| A partida em andamento. `initial` é a partida como veio da lista de
+puzzles (para reiniciar sem pedir nada ao servidor); `game` é a última
+partida que o servidor devolveu.
+-}
+type alias Current =
+    { id : Int
+    , initial : Game
+    , game : Game
     }
 
 
-{-| O que acontece quando o jogador digita um número: ele é colocado na casa,
-ou vira uma marcação de canto (um candidato anotado).
-
-Poderíamos usar um `Bool` (`markingMode : Bool`), mas um tipo próprio deixa o
-código mais legível: `mode == CornerMarks` diz mais do que `markingMode ==
-True`, e se um dia surgir um terceiro modo (marcações de centro, cores...),
-basta acrescentar um construtor.
-
--}
-type InputMode
-    = Numbers
-    | CornerMarks
+type alias Model =
+    { puzzles : Remote (List Api.PuzzleEntry)
+    , current : Maybe Current
+    , pending : Bool
+    , hint : Maybe Api.Hint
+    , solution : Maybe (List Action)
+    , events : List Event
+    , error : Maybe Api.Error
+    , darkTheme : Bool
+    }
 
 
 {-| Estado inicial. Além do Model, `init` devolve um comando: já começamos
-pedindo um puzzle ao backend.
+pedindo a lista de puzzles ao backend.
 -}
 init : Flags -> ( Model, Cmd Msg )
 init flags =
-    ( { board = Sudoku.empty
-      , selected = Nothing
-      , difficulty = Medium
-      , mode = Numbers
-      , darkTheme = flags.darkTheme
-      , loading = True
+    ( { puzzles = Loading
+      , current = Nothing
+      , pending = False
+      , hint = Nothing
+      , solution = Nothing
+      , events = []
       , error = Nothing
+      , darkTheme = flags.darkTheme
       }
-    , Api.generate Medium GotPuzzle
+    , Api.puzzles GotPuzzles
     )
 
 
@@ -117,71 +139,98 @@ mensagens é o runtime do Elm, quando uma resposta HTTP chega.
 
 -}
 type Msg
-    = NewGame Difficulty
-    | GotPuzzle (Result String Board)
-    | CellClicked Position
-    | NumberPressed Int
-    | ErasePressed
-    | ModeToggled
-    | ThemeToggled Bool
-    | MoveSelection Int Int
+    = GotPuzzles (Result Api.Error (List Api.PuzzleEntry))
+    | PuzzlesRetryRequested
+    | PuzzleChosen Int
+    | ActionChosen Action
+    | GotMove (Result Api.Error Api.MoveResult)
     | HintRequested
-    | GotHint (Result String Api.Hint)
+    | GotHint (Result Api.Error Api.Hint)
     | SolveRequested
-    | GotSolution (Result String Board)
-    | ResetRequested
+    | GotSolution (Result Api.Error (List Action))
+    | Restart
     | ErrorDismissed
+    | ThemeToggled Bool
 
 
+{-| Há no máximo UMA requisição de jogo em voo (`pending`). Enquanto ela não
+volta, os pedidos do jogador (jogar, dica, solução, trocar de puzzle,
+reiniciar) são IGNORADOS aqui no `update`, e não só desabilitados na `view`:
+assim uma resposta atrasada nunca sobrescreve uma partida reiniciada ou
+trocada, e a dica ou a solução sempre correspondem ao estado em que foram
+pedidas. Só `ErrorDismissed` e `ThemeToggled` continuam valendo, e as
+respostas (`Got...`) são, claro, tratadas.
+-}
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        NewGame difficulty ->
-            -- `{ model | campo = valor }` cria uma CÓPIA do record com alguns
-            -- campos alterados. O `model` original não muda.
-            ( { model | difficulty = difficulty, loading = True, error = Nothing }
-            , Api.generate difficulty GotPuzzle
-            )
+        GotPuzzles (Ok entries) ->
+            ( { model | puzzles = Loaded entries }, Cmd.none )
 
-        GotPuzzle (Ok board) ->
-            -- Podemos casar padrões "por dentro": aqui tratamos só o caso
-            -- `Ok`, e o caso `Err` fica num ramo separado abaixo.
-            ( { model | board = board, selected = Nothing, loading = False }
-            , Cmd.none
-            )
+        GotPuzzles (Err error) ->
+            ( { model | puzzles = Failed error }, Cmd.none )
 
-        GotPuzzle (Err error) ->
-            ( failed error model, Cmd.none )
+        PuzzlesRetryRequested ->
+            case model.puzzles of
+                Failed _ ->
+                    ( { model | puzzles = Loading }, Api.puzzles GotPuzzles )
 
-        CellClicked position ->
-            ( { model | selected = Just position }, Cmd.none )
+                _ ->
+                    ( model, Cmd.none )
 
-        NumberPressed n ->
-            case model.mode of
-                Numbers ->
-                    ( updateSelected (placeNumber (Guess n) n) model, Cmd.none )
+        PuzzleChosen id ->
+            whenIdle model (choosePuzzle id model)
 
-                CornerMarks ->
-                    ( updateSelected (\position -> Sudoku.toggleMark position n) model
-                    , Cmd.none
-                    )
+        ActionChosen action ->
+            -- Mesmo que o clique tenha escapado da `view`, só mandamos ao
+            -- servidor uma ação que ele próprio listou como legal.
+            case model.current of
+                Just current ->
+                    if Castle.isLegal current.game action then
+                        whenIdle model (startRequest model (Api.move current.game.state action GotMove))
 
-        ErasePressed ->
-            ( updateSelected (\position -> Sudoku.setCell position Empty) model
-            , Cmd.none
-            )
+                    else
+                        ( model, Cmd.none )
 
-        ModeToggled ->
-            let
-                newMode =
-                    case model.mode of
-                        Numbers ->
-                            CornerMarks
+                Nothing ->
+                    ( model, Cmd.none )
 
-                        CornerMarks ->
-                            Numbers
-            in
-            ( { model | mode = newMode }, Cmd.none )
+        GotMove result ->
+            whenPending model (receiveMove result model)
+
+        HintRequested ->
+            case playingGame model of
+                Just game ->
+                    whenIdle model (startRequest model (Api.hint game.state GotHint))
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        GotHint (Ok hint) ->
+            whenPending model ( { model | pending = False, hint = Just hint }, Cmd.none )
+
+        GotHint (Err error) ->
+            whenPending model ( failed error model, Cmd.none )
+
+        SolveRequested ->
+            case playingGame model of
+                Just game ->
+                    whenIdle model (startRequest model (Api.solve game.state GotSolution))
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        GotSolution (Ok actions) ->
+            whenPending model ( { model | pending = False, solution = Just actions }, Cmd.none )
+
+        GotSolution (Err error) ->
+            whenPending model ( failed error model, Cmd.none )
+
+        Restart ->
+            whenIdle model (restart model)
+
+        ErrorDismissed ->
+            ( { model | error = Nothing }, Cmd.none )
 
         ThemeToggled dark ->
             -- A troca de cores em si é feita pelo CSS do daisyUI. Aqui só
@@ -189,170 +238,120 @@ update msg model =
             -- desenhando-o marcado ou desmarcado corretamente.
             ( { model | darkTheme = dark }, Cmd.none )
 
-        MoveSelection dRow dCol ->
-            let
-                -- `modBy 9` faz a seleção "dar a volta" nas bordas.
-                move ( row, col ) =
-                    ( modBy 9 (row + dRow), modBy 9 (col + dCol) )
-            in
-            ( { model | selected = Just (Maybe.withDefault ( 0, 0 ) (Maybe.map move model.selected)) }
+
+{-| Deixa passar o resultado de um pedido do jogador só se nenhuma requisição
+estiver em voo. Como o Elm é puro, calcular o resultado e depois descartá-lo
+não tem efeito colateral: o `Cmd` só roda se for devolvido pelo `update`.
+-}
+whenIdle : Model -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+whenIdle model result =
+    if model.pending then
+        ( model, Cmd.none )
+
+    else
+        result
+
+
+{-| O inverso: uma resposta só é aceita se existe uma requisição em voo.
+-}
+whenPending : Model -> ( Model, Cmd Msg ) -> ( Model, Cmd Msg )
+whenPending model result =
+    if model.pending then
+        result
+
+    else
+        ( model, Cmd.none )
+
+
+startRequest : Model -> Cmd Msg -> ( Model, Cmd Msg )
+startRequest model cmd =
+    ( { model | pending = True, error = Nothing }, cmd )
+
+
+failed : Api.Error -> Model -> Model
+failed error model =
+    { model | pending = False, error = Just error }
+
+
+{-| A partida atual, se ela ainda está em andamento (dica e solução só fazem
+sentido nesse caso).
+-}
+playingGame : Model -> Maybe Game
+playingGame model =
+    case model.current of
+        Just { game } ->
+            if game.state.status == Playing then
+                Just game
+
+            else
+                Nothing
+
+        Nothing ->
+            Nothing
+
+
+{-| Escolher um puzzle não chama o servidor: a lista já trouxe a partida
+inicial completa (com as ações legais e as casas ameaçadas).
+-}
+choosePuzzle : Int -> Model -> ( Model, Cmd Msg )
+choosePuzzle id model =
+    case model.puzzles of
+        Loaded entries ->
+            case List.filter (\entry -> entry.id == id) entries of
+                entry :: _ ->
+                    ( clearTurn { model | current = Just { id = id, initial = entry.game, game = entry.game } }
+                    , Cmd.none
+                    )
+
+                [] ->
+                    ( model, Cmd.none )
+
+        _ ->
+            ( model, Cmd.none )
+
+
+{-| Volta à partida inicial, também sem chamar o servidor.
+-}
+restart : Model -> ( Model, Cmd Msg )
+restart model =
+    case model.current of
+        Just current ->
+            ( clearTurn { model | current = Just { current | game = current.initial } }
             , Cmd.none
             )
 
-        HintRequested ->
-            ( { model | loading = True, error = Nothing }
-            , Api.hint model.board GotHint
-            )
+        Nothing ->
+            ( model, Cmd.none )
 
-        GotHint (Ok { row, col, value }) ->
-            -- Desestruturação de record: extrai os campos direto no padrão.
+
+{-| Resposta de uma jogada. Em caso de sucesso, mostramos EXATAMENTE a partida
+que o servidor devolveu e trocamos os eventos pelos do novo turno; a dica e a
+solução antigas valiam para o estado anterior, então saem.
+-}
+receiveMove : Result Api.Error Api.MoveResult -> Model -> ( Model, Cmd Msg )
+receiveMove result model =
+    case result of
+        Ok { game, events } ->
             ( { model
-                | board = placeNumber (Revealed value) value ( row, col ) model.board
-                , selected = Just ( row, col )
-                , loading = False
+                | current = Maybe.map (\current -> { current | game = game }) model.current
+                , pending = False
+                , hint = Nothing
+                , solution = Nothing
+                , events = events
+                , error = Nothing
               }
             , Cmd.none
             )
 
-        GotHint (Err error) ->
+        Err error ->
             ( failed error model, Cmd.none )
 
-        SolveRequested ->
-            -- Mandamos só as pistas originais: se o jogador errou algo, isso
-            -- não deve impedir o Prolog de achar a solução.
-            ( { model | loading = True, error = Nothing }
-            , Api.solve (Sudoku.clearGuesses model.board) GotSolution
-            )
 
-        GotSolution (Ok solution) ->
-            ( { model | board = Sudoku.revealSolution solution model.board, loading = False }
-            , Cmd.none
-            )
-
-        GotSolution (Err error) ->
-            ( failed error model, Cmd.none )
-
-        ResetRequested ->
-            ( { model | board = Sudoku.clearGuesses model.board, error = Nothing }, Cmd.none )
-
-        ErrorDismissed ->
-            ( { model | error = Nothing }, Cmd.none )
-
-
-{-| Funções auxiliares deixam o `update` curto. Esta é usada por todos os
-ramos de erro.
+{-| Esquece o que pertencia ao turno anterior: dica, solução, eventos e erro.
 -}
-failed : String -> Model -> Model
-failed error model =
-    { model | loading = False, error = Just error }
-
-
-{-| Altera o tabuleiro na posição selecionada (se houver alguma).
-
-O primeiro argumento é uma FUNÇÃO: recebe a posição e o tabuleiro, e devolve
-o tabuleiro novo. Funções que recebem funções são chamadas de funções de
-ordem superior. Assim, a mesma `updateSelected` serve para colocar número,
-apagar e marcar; quem chama só diz O QUE fazer com a casa.
-
--}
-updateSelected : (Position -> Board -> Board) -> Model -> Model
-updateSelected change model =
-    case model.selected of
-        Just position ->
-            { model | board = change position model.board }
-
-        Nothing ->
-            model
-
-
-{-| Coloca um número numa casa e apaga essa marcação dos vizinhos.
-
-Se a casa é uma pista original, nada muda: nem a casa, nem as marcações dos
-vizinhos. (Sem esse `if`, `setCell` recusaria a alteração, mas
-`removeMarkFromPeers` rodaria mesmo assim e apagaria marcações à toa.)
-
-Repare que a assinatura termina em `Position -> Board -> Board`. Por isso
-`placeNumber (Guess n) n` (só com dois argumentos) já é uma função do tipo
-que `updateSelected` espera. Isso é APLICAÇÃO PARCIAL: em Elm, toda função
-de vários argumentos pode receber só os primeiros e devolver uma função que
-espera o resto.
-
--}
-placeNumber : Cell -> Int -> Position -> Board -> Board
-placeNumber cell n position board =
-    if Sudoku.isGiven (Sudoku.cellAt position board) then
-        board
-
-    else
-        board
-            |> Sudoku.setCell position cell
-            |> Sudoku.removeMarkFromPeers position n
-
-
-
--- SUBSCRIPTIONS
-
-
-{-| Subscriptions são fontes de eventos externos que queremos escutar
-continuamente. Aqui: as teclas pressionadas em qualquer lugar da página.
--}
-subscriptions : Model -> Sub Msg
-subscriptions _ =
-    Browser.Events.onKeyDown keyDecoder
-
-
-{-| Eventos do navegador chegam como JSON; lemos o campo `key` do evento.
-
-Truque útil: para teclas que não nos interessam, o decoder FALHA
-(`Decode.fail`). Um decoder que falha simplesmente não gera mensagem, então o
-`update` nunca fica sabendo dessas teclas.
-
--}
-keyDecoder : Decoder Msg
-keyDecoder =
-    Decode.field "key" Decode.string
-        |> Decode.andThen keyToMsg
-
-
-keyToMsg : String -> Decoder Msg
-keyToMsg key =
-    case key of
-        "ArrowUp" ->
-            Decode.succeed (MoveSelection -1 0)
-
-        "ArrowDown" ->
-            Decode.succeed (MoveSelection 1 0)
-
-        "ArrowLeft" ->
-            Decode.succeed (MoveSelection 0 -1)
-
-        "ArrowRight" ->
-            Decode.succeed (MoveSelection 0 1)
-
-        "Backspace" ->
-            Decode.succeed ErasePressed
-
-        "Delete" ->
-            Decode.succeed ErasePressed
-
-        "n" ->
-            Decode.succeed ModeToggled
-
-        "N" ->
-            Decode.succeed ModeToggled
-
-        _ ->
-            case String.toInt key of
-                Just n ->
-                    -- A tecla "0" também apaga a casa.
-                    if n >= 1 && n <= 9 then
-                        Decode.succeed (NumberPressed n)
-
-                    else
-                        Decode.succeed ErasePressed
-
-                Nothing ->
-                    Decode.fail "tecla ignorada"
+clearTurn : Model -> Model
+clearTurn model =
+    { model | hint = Nothing, solution = Nothing, events = [], error = Nothing }
 
 
 
@@ -363,73 +362,39 @@ keyToMsg key =
 --     elemento [ atributos ] [ filhos ]
 --
 -- As classes usadas aqui são SEMÂNTICAS: dizem o que o elemento é
--- ("board", "cell", "number-key"), e não como ele aparece. A aparência fica
--- toda em src/style.css. Para mudar o visual, quase nunca é preciso mexer
--- neste arquivo.
---
--- Os modificadores (classes com `--`, como "cell--selected") são ligados e
--- desligados com `classList`, que recebe pares (classe, condição).
+-- ("board", "cell", "action-button"), e não como ele aparece. A aparência
+-- fica toda em src/style.css (ou style-simples.css). Os modificadores
+-- (classes com `--`, como "cell--threatened") são ligados e desligados com
+-- `classList`, que recebe pares (classe, condição).
 
 
 view : Model -> Html Msg
 view model =
-    div
-        [ class "app"
-
-        -- Um atributo `data-*` guarda um estado que o CSS pode ler com o
-        -- seletor [data-mode="marks"]. Veja `.number-key` no style.css.
-        , attribute "data-mode"
-            (case model.mode of
-                Numbers ->
-                    "numbers"
-
-                CornerMarks ->
-                    "marks"
-            )
-        ]
+    div [ class "app" ]
         [ header [ class "app-header" ]
             [ div [ class "app-container app-header-content" ]
-                [ h1 [ class "app-title" ] [ text "Sudoku" ]
+                [ h1 [ class "app-title" ] [ text "Castelo Inquieto" ]
                 , span [ class "app-subtitle" ] [ text "Prolog + Elm" ]
                 , viewThemeToggle model
                 ]
             ]
         , main_ [ class "app-main" ]
-            -- Um elemento pode ter várias classes: "app-container" define a
-            -- largura (a mesma do cabeçalho) e "game" define o layout interno.
             [ div [ class "app-container game" ]
-                [ viewBoard model
-                , aside [ class "side-panel" ]
-                    [ span [ class "panel-label" ] [ text "Novo jogo" ]
-                    , viewDifficulty model
-                    , div [ class "message-area" ] [ viewMessages model ]
-                    , span [ class "panel-label" ] [ text "Números" ]
-                    , viewNumberPad model
-                    , span [ class "panel-label" ] [ text "Ajuda" ]
-                    , viewActions model
-                    ]
+                [ viewBoardArea model
+                , aside [ class "side-panel" ] (viewPanel model)
                 ]
             ]
         , footer [ class "app-footer" ]
-            [ text "Teclado: "
-            , kbd [] [ text "1–9" ]
-            , text " coloca, "
-            , kbd [] [ text "setas" ]
-            , text " movem, "
-            , kbd [] [ text "⌫" ]
-            , text " apaga, "
-            , kbd [] [ text "N" ]
-            , text " liga as marcações de canto."
-            ]
+            [ text "As regras do jogo são calculadas pelo Prolog, no servidor." ]
         ]
 
 
 {-| Botão sol/lua para trocar entre os temas claro e escuro.
 
 É o componente `theme-controller` do daisyUI: um checkbox cujo `value` é o
-nome do tema. Quando está marcado, o CSS aplica o tema `dark`
-(veja a seção 2 do style.css). O `<label>` envolve o checkbox, então clicar
-em qualquer parte dele (no ícone, por exemplo) marca ou desmarca a caixa.
+nome do tema. Quando está marcado, o CSS aplica o tema `dark`. O `<label>`
+envolve o checkbox, então clicar em qualquer parte dele (no ícone, por
+exemplo) marca ou desmarca a caixa.
 
 -}
 viewThemeToggle : Model -> Html Msg
@@ -450,38 +415,193 @@ viewThemeToggle model =
         ]
 
 
-{-| `Html.node` cria um elemento com qualquer nome de tag. O pacote elm/html
-não tem uma função `kbd` pronta, então definimos a nossa.
--}
-kbd : List (Html.Attribute msg) -> List (Html msg) -> Html msg
-kbd =
-    Html.node "kbd"
+
+-- VIEW: TABULEIRO
 
 
-viewDifficulty : Model -> Html Msg
-viewDifficulty model =
+viewBoardArea : Model -> Html Msg
+viewBoardArea model =
+    case model.current of
+        Just { game } ->
+            div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
+                (List.map (viewCell game) Castle.allPositions)
+
+        Nothing ->
+            div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
+
+
+viewCell : Game -> Position -> Html Msg
+viewCell game position =
     let
-        option difficulty =
-            button
-                [ class "difficulty-option"
-                , classList [ ( "difficulty-option--active", difficulty == model.difficulty ) ]
-                , disabled model.loading
-                , onClick (NewGame difficulty)
-                ]
-                [ text (Api.difficultyLabel difficulty) ]
+        piece =
+            Castle.pieceAt game.state position
+
+        threatened =
+            Castle.isThreatened game position
     in
-    div [ class "difficulty-picker" ] (List.map option [ Easy, Medium, Hard ])
+    div
+        [ class "cell"
+        , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
+        , classList [ ( "cell--threatened", threatened ) ]
+        , attribute "role" "img"
+        , attribute "aria-label" (cellLabel position piece threatened)
+        ]
+        (Maybe.map viewPiece piece |> Maybe.withDefault [])
 
 
+pieceClass : Piece -> String
+pieceClass piece =
+    case piece of
+        KnightPiece ->
+            "cell--knight"
+
+        ExitPiece ->
+            "cell--exit"
+
+        WallPiece _ ->
+            "cell--wall"
+
+        ArcherPiece _ ->
+            "cell--archer"
+
+
+{-| Uma letra por peça (C, S, M, A); muralhas e arqueiros ganham uma seta
+com a direção.
+-}
+viewPiece : Piece -> List (Html Msg)
+viewPiece piece =
+    case piece of
+        KnightPiece ->
+            [ text "C" ]
+
+        ExitPiece ->
+            [ text "S" ]
+
+        WallPiece direction ->
+            [ text "M", viewDirection direction ]
+
+        ArcherPiece direction ->
+            [ text "A", viewDirection direction ]
+
+
+viewDirection : Direction -> Html Msg
+viewDirection direction =
+    span [ class "cell-direction" ] [ text (directionArrow direction) ]
+
+
+directionArrow : Direction -> String
+directionArrow direction =
+    case direction of
+        Up ->
+            "↑"
+
+        Down ->
+            "↓"
+
+        Left ->
+            "←"
+
+        Right ->
+            "→"
+
+
+{-| Texto para leitores de tela (acessibilidade). Linhas e colunas contam a
+partir de 1, como nas mensagens de `Castle.eventLabel`.
+-}
+cellLabel : Position -> Maybe Piece -> Bool -> String
+cellLabel position piece threatened =
+    "Linha "
+        ++ String.fromInt (Castle.row position + 1)
+        ++ ", coluna "
+        ++ String.fromInt (Castle.col position + 1)
+        ++ ": "
+        ++ (Maybe.map pieceName piece |> Maybe.withDefault "vazia")
+        ++ (if threatened then
+                ", ameaçada"
+
+            else
+                ""
+           )
+
+
+pieceName : Piece -> String
+pieceName piece =
+    case piece of
+        KnightPiece ->
+            "cavaleiro"
+
+        ExitPiece ->
+            "saída"
+
+        WallPiece direction ->
+            "muralha, direção " ++ String.toLower (Castle.directionLabel direction)
+
+        ArcherPiece direction ->
+            "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
+
+
+
+-- VIEW: PAINEL LATERAL
+
+
+viewPanel : Model -> List (Html Msg)
+viewPanel model =
+    [ span [ class "panel-label" ] [ text "Puzzles" ]
+    , viewPuzzles model
+    , div [ class "message-area" ] [ viewMessages model ]
+    ]
+        ++ (case model.current of
+                Just current ->
+                    viewGamePanel model current
+
+                Nothing ->
+                    []
+           )
+
+
+viewPuzzles : Model -> Html Msg
+viewPuzzles model =
+    case model.puzzles of
+        Loading ->
+            div [ class "message message--loading" ]
+                [ span [ class "spinner" ] []
+                , span [] [ text "Carregando os puzzles..." ]
+                ]
+
+        Failed error ->
+            div [ class "message message--error" ]
+                [ span [] [ text (Api.errorToString error) ]
+                , button [ class "action-button", onClick PuzzlesRetryRequested ] [ text "Tentar de novo" ]
+                ]
+
+        Loaded [] ->
+            div [ class "message" ] [ text "O servidor não tem nenhum puzzle." ]
+
+        Loaded entries ->
+            div [ class "puzzle-list" ] (List.map (viewPuzzleOption model) entries)
+
+
+viewPuzzleOption : Model -> Api.PuzzleEntry -> Html Msg
+viewPuzzleOption model entry =
+    button
+        [ class "puzzle-option"
+        , classList [ ( "puzzle-option--active", Maybe.map .id model.current == Just entry.id ) ]
+        , disabled model.pending
+        , onClick (PuzzleChosen entry.id)
+        ]
+        [ text ("Puzzle " ++ String.fromInt entry.id) ]
+
+
+{-| Erro dismissível ou, se não houver, o aviso de que o servidor está
+trabalhando. Casamos padrões numa tupla para tratar duas condições de uma vez.
+-}
 viewMessages : Model -> Html Msg
 viewMessages model =
-    case ( model.error, model.loading ) of
-        -- Casamento de padrões numa tupla: tratamos combinações de dois
-        -- valores de uma só vez.
+    case ( model.error, model.pending ) of
         ( Just error, _ ) ->
             div [ class "message message--error" ]
-                [ span [] [ text error ]
-                , button [ class "message-close", onClick ErrorDismissed ] [ text "✕" ]
+                [ span [] [ text (Api.errorToString error) ]
+                , button [ class "message-close", attribute "aria-label" "Fechar o aviso", onClick ErrorDismissed ] [ text "✕" ]
                 ]
 
         ( Nothing, True ) ->
@@ -491,164 +611,150 @@ viewMessages model =
                 ]
 
         ( Nothing, False ) ->
-            if Sudoku.isComplete model.board then
-                div [ class "message message--success" ]
-                    [ text (completionMessage model.board) ]
-
-            else
-                text ""
+            text ""
 
 
-completionMessage : Board -> String
-completionMessage board =
+viewGamePanel : Model -> Current -> List (Html Msg)
+viewGamePanel model { game } =
     let
-        revealed =
-            Sudoku.positions
-                |> List.any (\pos -> Sudoku.isRevealed (Sudoku.cellAt pos board))
+        playing =
+            game.state.status == Playing
     in
-    if revealed then
-        "Resolvido (com ajuda do Prolog)."
-
-    else
-        "Parabéns! Você resolveu o puzzle!"
-
-
-viewBoard : Model -> Html Msg
-viewBoard model =
-    let
-        conflicts =
-            Sudoku.conflicts model.board
-    in
-    div
-        [ class "board"
-        , classList [ ( "board--solved", Sudoku.isComplete model.board ) ]
-        ]
-        (List.map (viewCell model conflicts) Sudoku.positions)
-
-
-viewCell : Model -> Set Position -> Position -> Html Msg
-viewCell model conflicts (( row, col ) as position) =
-    let
-        cell =
-            Sudoku.cellAt position model.board
-
-        value =
-            Sudoku.valueOf cell
-
-        -- A casa está na mesma linha, coluna ou bloco da selecionada?
-        isRelated =
-            case model.selected of
-                Just (( selRow, selCol ) as sel) ->
-                    selRow == row || selCol == col || Sudoku.sameBox sel position
-
-                Nothing ->
-                    False
-
-        -- Número da casa selecionada. `Maybe.andThen` encadeia dois passos
-        -- que podem dar Nothing: não haver seleção, ou a casa estar vazia.
-        selectedValue =
-            model.selected
-                |> Maybe.andThen (\sel -> Sudoku.valueOf (Sudoku.cellAt sel model.board))
-    in
-    button
-        [ class "cell"
-        , classList
-            [ ( "cell--selected", model.selected == Just position )
-            , ( "cell--related", isRelated )
-            , ( "cell--same-value", value /= Nothing && value == selectedValue )
-            , ( "cell--conflict", Set.member position conflicts )
-            , ( "cell--given", Sudoku.isGiven cell )
-            , ( "cell--guess", Sudoku.isGuess cell )
-            , ( "cell--revealed", Sudoku.isRevealed cell )
+    [ viewOutcome game model.events
+    , viewStatus game
+    , span [ class "panel-label" ] [ text "Jogadas" ]
+    , div [ class "actions" ]
+        (List.map (viewAction (model.pending || not playing)) game.actions)
+    , span [ class "panel-label" ] [ text "Ajuda" ]
+    , viewHelp model playing
+    ]
+        ++ List.filterMap identity
+            [ Maybe.map viewHint model.hint
+            , Maybe.map viewSolution model.solution
+            , viewEvents model.events
             ]
 
-        -- Leitores de tela anunciam este texto (acessibilidade). As linhas
-        -- grossas dos blocos 3x3 são desenhadas pelo CSS com :nth-child,
-        -- então o Elm não precisa passar linha e coluna para o estilo.
-        , attribute "aria-label"
-            ("Linha " ++ String.fromInt (row + 1) ++ ", coluna " ++ String.fromInt (col + 1))
-        , onClick (CellClicked position)
-        ]
-        [ case cell of
-            Marks marks ->
-                viewCornerMarks selectedValue marks
 
-            _ ->
-                -- O número fica num <span> próprio para que as animações do
-                -- CSS movam só o número, e não a casa com suas bordas.
-                span [ class "cell-value" ]
-                    [ text (Maybe.map String.fromInt value |> Maybe.withDefault "") ]
-        ]
-
-
-{-| Desenha as marcações de canto de uma casa.
-
-O Elm só coloca as marcações em ordem crescente (`Set.toList` já devolve os
-elementos ordenados). Quem decide em que canto cada uma aparece é o CSS, com
-`:nth-child` (veja `.corner-mark` no style.css). Cada linguagem faz o que
-faz melhor: o Elm cuida dos dados e o CSS cuida do posicionamento.
-
+{-| Banner de vitória ou derrota. O estado só diz `Lost`; o motivo vem do
+evento `GameLost` do último turno.
 -}
-viewCornerMarks : Maybe Int -> Set Int -> Html Msg
-viewCornerMarks selectedValue marks =
-    let
-        viewMark n =
-            span
-                [ class "corner-mark"
-                , classList [ ( "corner-mark--highlight", Just n == selectedValue ) ]
+viewOutcome : Game -> List Event -> Html Msg
+viewOutcome game events =
+    case game.state.status of
+        Playing ->
+            text ""
+
+        Won ->
+            div [ class "message message--success" ] [ text "Vitória! O cavaleiro chegou à saída." ]
+
+        Lost ->
+            div [ class "message message--error" ]
+                [ text
+                    (case lossReason events of
+                        Just reason ->
+                            "Derrota. " ++ Castle.lossReasonLabel reason ++ "."
+
+                        Nothing ->
+                            "Derrota."
+                    )
                 ]
-                [ text (String.fromInt n) ]
-    in
-    div [ class "corner-marks" ] (List.map viewMark (Set.toList marks))
 
 
-viewNumberPad : Model -> Html Msg
-viewNumberPad model =
-    let
-        marking =
-            model.mode == CornerMarks
+lossReason : List Event -> Maybe LossReason
+lossReason events =
+    events
+        |> List.filterMap
+            (\event ->
+                case event of
+                    GameLost reason ->
+                        Just reason
 
-        noSelection =
-            model.selected == Nothing
-
-        numberKey n =
-            button
-                [ class "number-key"
-                , disabled noSelection
-                , onClick (NumberPressed n)
-                ]
-                [ text (String.fromInt n) ]
-    in
-    div [ class "number-pad" ]
-        (List.map numberKey (List.range 1 9)
-            ++ [ button [ class "erase-key", disabled noSelection, onClick ErasePressed ] [ text "⌫" ]
-               , button
-                    [ class "mode-toggle"
-                    , classList [ ( "mode-toggle--on", marking ) ]
-                    , onClick ModeToggled
-                    ]
-                    [ text
-                        (if marking then
-                            "✎ Marcando"
-
-                         else
-                            "✎ Marcar"
-                        )
-                    ]
-               ]
-        )
+                    _ ->
+                        Nothing
+            )
+        |> List.head
 
 
-viewActions : Model -> Html Msg
-viewActions model =
-    let
-        -- Com o tabuleiro completo não há o que revelar: os botões de ajuda
-        -- ficam desativados, e a mensagem de parabéns continua na tela.
-        nothingToReveal =
-            model.loading || Sudoku.isComplete model.board
-    in
-    div [ class "actions" ]
-        [ button [ class "action-button action-button--hint", disabled nothingToReveal, onClick HintRequested ] [ text "Dica" ]
-        , button [ class "action-button action-button--solve", disabled nothingToReveal, onClick SolveRequested ] [ text "Resolver" ]
-        , button [ class "action-button action-button--reset", disabled model.loading, onClick ResetRequested ] [ text "Limpar" ]
+viewStatus : Game -> Html Msg
+viewStatus game =
+    div [ class "status" ]
+        [ span [ class "status-turn" ]
+            [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
+        , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
+        , span [] [ text ("Decretos em vigor: " ++ Castle.decreesLabel game.state.decrees ++ ".") ]
         ]
+
+
+{-| Um botão por ação que o servidor listou, na ordem em que chegaram.
+-}
+viewAction : Bool -> Action -> Html Msg
+viewAction locked action =
+    button
+        [ class "action-button"
+        , disabled locked
+        , onClick (ActionChosen action)
+        ]
+        [ text (Castle.actionLabel action) ]
+
+
+{-| Dica e solução só valem com a partida em andamento. Reiniciar continua
+disponível depois do fim da partida, para jogar de novo.
+-}
+viewHelp : Model -> Bool -> Html Msg
+viewHelp model playing =
+    div [ class "actions actions--help" ]
+        [ button
+            [ class "action-button action-button--hint"
+            , disabled (model.pending || not playing)
+            , onClick HintRequested
+            ]
+            [ text "Dica" ]
+        , button
+            [ class "action-button action-button--solve"
+            , disabled (model.pending || not playing)
+            , onClick SolveRequested
+            ]
+            [ text "Solução" ]
+        , button
+            [ class "action-button action-button--reset"
+            , disabled model.pending
+            , onClick Restart
+            ]
+            [ text "Reiniciar" ]
+        ]
+
+
+viewHint : Api.Hint -> Html Msg
+viewHint hint =
+    div [ class "note" ]
+        [ span [ class "panel-label" ] [ text "Dica" ]
+        , p [] [ text (Castle.actionLabel hint.action ++ ". " ++ hint.reason) ]
+        ]
+
+
+viewSolution : List Action -> Html Msg
+viewSolution actions =
+    div [ class "note" ]
+        [ span [ class "panel-label" ]
+            [ text ("Solução (" ++ String.fromInt (List.length actions) ++ " jogadas)") ]
+        , ol [ class "solution-list" ]
+            (List.map (\action -> li [] [ text (Castle.actionLabel action) ]) actions)
+        ]
+
+
+{-| O que aconteceu no último turno, na ordem em que aconteceu. Sem eventos
+(partida recém-escolhida ou reiniciada), não há o que mostrar.
+-}
+viewEvents : List Event -> Maybe (Html Msg)
+viewEvents events =
+    if List.isEmpty events then
+        Nothing
+
+    else
+        Just
+            (div [ class "note" ]
+                [ span [ class "panel-label" ] [ text "Último turno" ]
+                , ul [ class "event-log" ]
+                    (List.map (\event -> li [] [ text (Castle.eventLabel event) ]) events)
+                ]
+            )

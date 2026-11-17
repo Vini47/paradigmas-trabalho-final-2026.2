@@ -1,5 +1,5 @@
 /* ==========================================================================
-   style-simples.css: versão minimalista do visual do Sudoku.
+   style-simples.css: versão minimalista do visual do Castelo Inquieto.
 
    Este arquivo é um ponto de partida mais fácil que o style.css. Ele define
    as MESMAS classes (o Elm não muda), mas quase só com `@apply`, sem
@@ -13,13 +13,13 @@
    O Elm escreve nomes que dizem O QUE o elemento é: `class "board"`. Aqui
    dizemos COMO ele aparece, usando as classes utilitárias do Tailwind:
 
-       .board { @apply grid grid-cols-9 border-2; }
+       .board { @apply grid grid-cols-6 border-2; }
 
    O `@apply` copia o CSS dessas classes para dentro de `.board`. Cada
    utilitário faz uma coisa só:
 
        grid          display: grid
-       grid-cols-9   9 colunas do mesmo tamanho
+       grid-cols-6   6 colunas do mesmo tamanho
        border-2      borda de 2px
        p-4           padding (espaço interno) de 1rem em todos os lados
        gap-2         espaço de 0.5rem entre os itens de um grid/flex
@@ -94,11 +94,6 @@
     @apply p-4 text-center text-sm opacity-60;
   }
 
-  /* Seletor de descendente: todo `<kbd>` que estiver dentro do rodapé. */
-  .app-footer kbd {
-    @apply kbd kbd-sm;
-  }
-
 
   /* ---------- Layout do jogo ----------
      Celular: uma coluna (tabuleiro em cima, painel embaixo).
@@ -124,19 +119,22 @@
   }
 
 
-  /* ---------- Dificuldade e mensagens ---------- */
+  /* ---------- Lista de puzzles ---------- */
 
-  .difficulty-picker {
-    @apply join w-full;
+  .puzzle-list {
+    @apply flex flex-wrap gap-2;
   }
 
-  .difficulty-option {
-    @apply btn join-item flex-1;
+  .puzzle-option {
+    @apply btn btn-sm;
   }
 
-  .difficulty-option--active {
+  .puzzle-option--active {
     @apply btn-primary;
   }
+
+
+  /* ---------- Mensagens ---------- */
 
   .message          { @apply alert w-full text-sm; }
   .message--error   { @apply alert-error; }
@@ -146,119 +144,80 @@
   .spinner          { @apply loading loading-spinner loading-sm; }
 
 
+  /* ---------- Painel da partida ---------- */
+
+  .status {
+    @apply flex flex-col gap-1 text-sm;
+  }
+
+  .status-turn {
+    @apply text-base font-semibold;
+  }
+
+  /* Dica e solução. */
+  .note {
+    @apply flex flex-col gap-1 rounded-box bg-base-200 p-3 text-sm;
+  }
+
+  /* O Tailwind zera o estilo das listas, então pedimos os marcadores. */
+  .solution-list { @apply list-decimal ps-5 text-sm; }
+  .event-log     { @apply list-disc ps-5 text-sm; }
+
+
   /* ---------- Tabuleiro ----------
-     O tabuleiro é um grid de 9 colunas. Cada casa tem tamanho fixo:
-     w-9/h-9 (2.25rem) no celular e w-12/h-12 (3rem) em telas maiores. */
+     O tabuleiro é um grid de 6 colunas. Cada casa tem tamanho fixo:
+     w-12/h-12 (3rem) no celular e w-16/h-16 (4rem) em telas maiores. */
 
   .board {
-    @apply mx-auto grid w-fit grid-cols-9 border-2 border-base-content bg-base-100;
+    @apply mx-auto grid w-fit grid-cols-6 border-2 border-base-content bg-base-100;
   }
+
+  /* Ocupa o lugar do tabuleiro enquanto nenhum puzzle foi escolhido. */
+  .board-placeholder {
+    @apply mx-auto flex h-72 w-72 items-center justify-center rounded-box border-2 border-dashed border-base-300 p-6 text-center text-sm opacity-60;
+  }
+
+
+  /* ---------- Casas ----------
+     Cada peça é uma letra (C, S, M, A) colorida pelo modificador da casa.
+     `relative` permite posicionar a seta de direção (`.cell-direction`)
+     dentro da casa. */
 
   .cell {
-    @apply flex h-9 w-9 items-center justify-center border border-base-300 text-lg sm:h-12 sm:w-12 sm:text-2xl;
-    @apply relative cursor-pointer select-none;
+    @apply relative flex h-12 w-12 select-none items-center justify-center border border-base-300 text-xl font-bold sm:h-16 sm:w-16 sm:text-2xl;
   }
 
-  /* Linhas grossas entre os blocos 3x3.
-     As casas são desenhadas em ordem de leitura (81 filhas do tabuleiro), e
-     `:nth-child` escolhe casas pela posição:
-       :nth-child(9n + 3)   -> casas 3, 12, 21, ... (3ª coluna)
-       :nth-child(9n + 6)   -> casas 6, 15, 24, ... (6ª coluna)
-     Para as linhas horizontais, escolhemos as casas 19 a 27 (3ª linha) e
-     46 a 54 (6ª linha). */
-  .cell:nth-child(9n + 3),
-  .cell:nth-child(9n + 6) {
-    @apply border-r-2 border-r-base-content;
-  }
-
-  .cell:nth-child(n + 19):nth-child(-n + 27),
-  .cell:nth-child(n + 46):nth-child(-n + 54) {
-    @apply border-b-2 border-b-base-content;
-  }
-
-  /* A última coluna (casas 9, 18, 27...) e a última linha (casas 73 a 81)
+  /* A última coluna (casas 6, 12, 18...) e a última linha (casas 31 a 36)
      encostam na borda do tabuleiro, que já é grossa: sem esta regra, a
      borda ficaria dupla. */
-  .cell:nth-child(9n)     { @apply border-r-0; }
-  .cell:nth-child(n + 73) { @apply border-b-0; }
+  .cell:nth-child(6n)     { @apply border-r-0; }
+  .cell:nth-child(n + 31) { @apply border-b-0; }
 
-  .cell:hover { @apply bg-base-200; }
+  .cell--knight { @apply bg-primary text-primary-content; }
+  .cell--exit   { @apply bg-success text-success-content; }
+  .cell--wall   { @apply bg-neutral text-neutral-content; }
+  .cell--archer { @apply bg-secondary text-secondary-content; }
 
-  /* Origem do número: só peso da fonte e cor. */
-  .cell--given    { @apply font-bold; }
-  .cell--guess    { @apply text-info; }
-  .cell--revealed { @apply text-success; }
-
-  /* Destaques. Quando duas regras se aplicam à mesma casa, vale a que vem
-     DEPOIS no arquivo. Por isso a seleção vem depois da origem: numa casa
-     selecionada, a cor do texto da seleção ganha da cor do número. */
-  .cell--related    { @apply bg-base-200; }
-  .cell--same-value { @apply bg-accent/30; }
-  .cell--selected   { @apply bg-primary text-primary-content; }
-
-  /* O conflito vem por último para ganhar das cores acima. */
-  .cell--conflict { @apply text-error; }
-  .cell--selected.cell--conflict { @apply bg-error text-error-content; }
-
-
-  /* ---------- Marcações de canto ----------
-     Uma grade 3x3 pequena, por cima da casa (`absolute inset-0`). O Elm
-     escreve as marcações em ordem crescente, e cada `:nth-child` põe uma
-     delas numa posição da grade: primeiro os cantos, depois os lados.
-
-         1 5 2
-         7 9 8
-         3 6 4
-  */
-
-  .corner-marks {
-    @apply absolute inset-0.5 grid grid-cols-3 grid-rows-3 text-[0.55rem] leading-none sm:text-xs;
+  /* Casa ameaçada: borda e listras vermelhas por cima da cor da peça.
+     Vem depois das peças no arquivo para ganhar delas. */
+  .cell--threatened {
+    @apply inset-ring-2 inset-ring-error;
+    background-image: repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklch, var(--color-error) 35%, transparent) 0 4px,
+      transparent 4px 9px
+    );
   }
 
-  .corner-mark {
-    @apply flex items-center justify-center opacity-70;
-  }
-
-  .corner-mark:nth-child(1) { @apply col-start-1 row-start-1; }
-  .corner-mark:nth-child(2) { @apply col-start-3 row-start-1; }
-  .corner-mark:nth-child(3) { @apply col-start-1 row-start-3; }
-  .corner-mark:nth-child(4) { @apply col-start-3 row-start-3; }
-  .corner-mark:nth-child(5) { @apply col-start-2 row-start-1; }
-  .corner-mark:nth-child(6) { @apply col-start-2 row-start-3; }
-  .corner-mark:nth-child(7) { @apply col-start-1 row-start-2; }
-  .corner-mark:nth-child(8) { @apply col-start-3 row-start-2; }
-  .corner-mark:nth-child(9) { @apply col-start-2 row-start-2; }
-
-  .corner-mark--highlight {
-    @apply font-bold text-accent opacity-100;
+  .cell-direction {
+    @apply absolute right-1 top-0.5 text-xs;
   }
 
 
-  /* ---------- Teclado numérico e ações ---------- */
+  /* ---------- Ações ---------- */
 
-  .number-pad {
-    @apply grid grid-cols-3 gap-2;
-  }
-
-  .number-key {
-    @apply btn btn-lg;
-  }
-
-  .erase-key {
-    @apply btn btn-lg btn-ghost;
-  }
-
-  .mode-toggle {
-    @apply btn btn-lg col-span-2;
-  }
-
-  .mode-toggle--on {
-    @apply btn-warning;
-  }
-
-  .actions {
-    @apply grid grid-cols-3 gap-2;
-  }
+  .actions       { @apply grid grid-cols-2 gap-2; }
+  .actions--help { @apply grid-cols-3; }
 
   .action-button        { @apply btn; }
   .action-button--hint  { @apply btn-secondary; }
