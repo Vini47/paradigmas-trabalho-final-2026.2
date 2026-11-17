@@ -29,6 +29,7 @@ import Api
 import Castle
     exposing
         ( Action
+        , Decree(..)
         , Direction(..)
         , Event(..)
         , Game
@@ -37,8 +38,8 @@ import Castle
         , Position
         , Status(..)
         )
-import Html exposing (Html, button, div, li, ol, p, span, text, ul)
-import Html.Attributes exposing (attribute, class, classList, disabled)
+import Html exposing (Html, button, div, li, ol, p, progress, span, text, ul)
+import Html.Attributes as Attr exposing (attribute, class, classList, disabled, value)
 import Html.Events exposing (onClick)
 
 
@@ -46,18 +47,42 @@ import Html.Events exposing (onClick)
 -- TABULEIRO
 
 
-{-| O tabuleiro 6x6 da partida, ou o convite para escolher um puzzle quando
-ainda não há partida.
+{-| O tabuleiro 6x6 da partida, com a legenda das peças embaixo, ou o convite
+para escolher um puzzle quando ainda não há partida.
 -}
 board : Maybe Game -> Html msg
 board maybeGame =
     case maybeGame of
         Just game ->
-            div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
-                (List.map (viewCell game) Castle.allPositions)
+            div [ class "board-area" ]
+                [ div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
+                    (List.map (viewCell game) Castle.allPositions)
+                , legend
+                ]
 
         Nothing ->
             div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
+
+
+{-| O que cada desenho do tabuleiro quer dizer. Usa as mesmas peças das
+casas, então a legenda muda junto se o visual mudar.
+-}
+legend : Html msg
+legend =
+    let
+        item extraClass content label =
+            li [ class "legend-item" ]
+                [ span [ class ("legend-swatch " ++ extraClass) ] content
+                , text label
+                ]
+    in
+    ul [ class "legend", attribute "aria-label" "Legenda" ]
+        [ item "cell--knight" (viewPiece KnightPiece) "Cavaleiro"
+        , item "cell--exit" (viewPiece ExitPiece) "Saída"
+        , item "cell--wall" (viewPiece (WallPiece Right)) "Muralha (anda na direção da seta)"
+        , item "cell--archer" (viewPiece (ArcherPiece Right)) "Arqueiro (atira na direção da seta)"
+        , item "cell--threatened" [] "Casa ameaçada por flecha"
+        ]
 
 
 viewCell : Game -> Position -> Html msg
@@ -95,44 +120,56 @@ pieceClass piece =
             "cell--archer"
 
 
-{-| Uma letra por peça (C, S, M, A); muralhas e arqueiros ganham uma seta
-com a direção.
+{-| O desenho de cada peça. O cavaleiro é o símbolo ♞; a saída é um portal
+desenhado em CSS; a muralha é a textura de tijolos da própria casa, com uma
+seta pequena no canto; o arqueiro é uma ficha com uma seta grande, que aponta
+para onde ele atira. Os desenhos são enfeite (`aria-hidden`): quem usa leitor
+de tela ouve o `aria-label` da casa.
 -}
 viewPiece : Piece -> List (Html msg)
 viewPiece piece =
     case piece of
         KnightPiece ->
-            [ text "C" ]
+            [ span [ class "piece piece--knight", attribute "aria-hidden" "true" ] [ text "♞" ] ]
 
         ExitPiece ->
-            [ text "S" ]
+            [ span [ class "piece piece--exit", attribute "aria-hidden" "true" ] [] ]
 
         WallPiece direction ->
-            [ text "M", viewDirection direction ]
+            [ viewArrow "wall-arrow" direction ]
 
         ArcherPiece direction ->
-            [ text "A", viewDirection direction ]
+            [ span [ class "piece piece--archer", attribute "aria-hidden" "true" ]
+                [ viewArrow "archer-arrow" direction ]
+            ]
 
 
-viewDirection : Direction -> Html msg
-viewDirection direction =
-    span [ class "cell-direction" ] [ text (directionArrow direction) ]
+{-| A seta ➤ aponta para a direita; o CSS gira o símbolo conforme a direção
+(`arrow--up`, `arrow--down`...).
+-}
+viewArrow : String -> Direction -> Html msg
+viewArrow extraClass direction =
+    span
+        [ class ("arrow " ++ extraClass ++ " " ++ arrowClass direction)
+        , attribute "aria-hidden" "true"
+        ]
+        [ text "➤" ]
 
 
-directionArrow : Direction -> String
-directionArrow direction =
+arrowClass : Direction -> String
+arrowClass direction =
     case direction of
         Up ->
-            "↑"
+            "arrow--up"
 
         Down ->
-            "↓"
+            "arrow--down"
 
         Left ->
-            "←"
+            "arrow--left"
 
         Right ->
-            "→"
+            "arrow--right"
 
 
 {-| Texto para leitores de tela (acessibilidade). Linhas e colunas contam a
@@ -174,15 +211,34 @@ pieceName piece =
 -- PAINEL DA PARTIDA
 
 
-{-| Turno atual, turnos restantes e decretos em vigor.
+{-| Turno atual, uma barra com os turnos já usados e os decretos em vigor.
 -}
 status : Game -> Html msg
 status game =
-    div [ class "status" ]
-        [ span [ class "status-turn" ]
+    div [ class "turn-status" ]
+        [ span [ class "turn-status-title" ]
             [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
+        , progress
+            [ class "turn-progress"
+            , value (String.fromInt game.state.turn)
+            , Attr.max (String.fromInt game.state.limit)
+            , attribute "aria-label" "Turnos usados"
+            ]
+            []
         , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
-        , span [] [ text ("Decretos em vigor: " ++ Castle.decreesLabel game.state.decrees ++ ".") ]
+        , span [ class "panel-label" ] [ text "Decretos em vigor" ]
+        , div [ class "decrees" ]
+            [ viewDecree "decree--wall" "Muralhas" (WallDecree game.state.decrees.wall)
+            , viewDecree "decree--push" "Empurrão" (PushDecree game.state.decrees.push)
+            ]
+        ]
+
+
+viewDecree : String -> String -> Decree -> Html msg
+viewDecree extraClass title decree =
+    div [ class ("decree " ++ extraClass) ]
+        [ span [ class "decree-title" ] [ text title ]
+        , span [ class "decree-value" ] [ text (Castle.decreeLabel decree) ]
         ]
 
 
