@@ -1,0 +1,449 @@
+module ApiTest exposing (suite)
+
+{-| Testes da fronteira entre `Api` e o JSON do servidor:
+
+  - as respostas reais do Prolog (`Fixtures`) são decodificadas;
+  - o que o encoder escreve, o decoder lê de volta (`decode (encode x) == Ok x`);
+  - cada evento do contrato é aceito, e entradas fora do contrato são recusadas.
+
+-}
+
+import Api
+import Castle
+    exposing
+        ( Action(..)
+        , Decree(..)
+        , Decrees
+        , Direction(..)
+        , Event(..)
+        , GameState
+        , LossReason(..)
+        , Position
+        , PushRange(..)
+        , Status(..)
+        , WallEffect(..)
+        )
+import Expect
+import Fixtures
+import Json.Decode as Decode exposing (Decoder)
+import Json.Encode as Encode
+import Test exposing (Test, describe, test)
+
+
+{-| Constrói uma posição que o teste sabe ser válida.
+-}
+at : Int -> Int -> Position
+at r c =
+    case Castle.position r c of
+        Just p ->
+            p
+
+        Nothing ->
+            Debug.todo "posição de teste fora do tabuleiro"
+
+
+{-| Decodifica um texto JSON com o decoder dado.
+-}
+decode : Decoder a -> String -> Result String a
+decode decoder text =
+    Decode.decodeString decoder text
+        |> Result.mapError Decode.errorToString
+
+
+{-| Passa um valor pelo encoder e depois pelo decoder.
+-}
+roundTrip : (a -> Encode.Value) -> Decoder a -> a -> Result String a
+roundTrip encoder decoder value =
+    Decode.decodeValue decoder (encoder value)
+        |> Result.mapError Decode.errorToString
+
+
+expectErr : Result String a -> Expect.Expectation
+expectErr result =
+    case result of
+        Ok _ ->
+            Expect.fail "esperava uma falha de decodificação, mas decodificou"
+
+        Err _ ->
+            Expect.pass
+
+
+expectErrContaining : String -> Result String a -> Expect.Expectation
+expectErrContaining fragment result =
+    case result of
+        Ok _ ->
+            Expect.fail "esperava uma falha de decodificação, mas decodificou"
+
+        Err message ->
+            if String.contains fragment message then
+                Expect.pass
+
+            else
+                Expect.fail ("a mensagem de erro deveria conter \"" ++ fragment ++ "\", mas é: " ++ message)
+
+
+suite : Test
+suite =
+    describe "Api"
+        [ fixturesTests
+        , roundTripTests
+        , encodedShapeTests
+        , eventTests
+        , failureTests
+        , errorTextTests
+        ]
+
+
+
+-- FIXTURES (respostas reais da API para o puzzle 1)
+
+
+fixturesTests : Test
+fixturesTests =
+    describe "fixtures geradas pelo Prolog"
+        [ test "puzzleEntryJson: puzzle 1 com a partida inicial" <|
+            \_ ->
+                case decode Api.puzzleEntryDecoder Fixtures.puzzleEntryJson of
+                    Ok entry ->
+                        Expect.all
+                            [ \e -> Expect.equal 1 e.id
+                            , \e -> Expect.equal (at 5 0) e.game.state.knight
+                            , \e -> Expect.equal (at 5 5) e.game.state.exit
+                            , \e -> Expect.equal [ { position = at 5 3, direction = Up } ] e.game.state.walls
+                            , \e -> Expect.equal [] e.game.state.archers
+                            , \e -> Expect.equal { wall = Block, push = Single } e.game.state.decrees
+                            , \e -> Expect.equal ( 0, 8, Playing ) ( e.game.state.turn, e.game.state.limit, e.game.state.status )
+                            , \e -> Expect.equal [] e.game.threats
+                            , \e ->
+                                Expect.equal
+                                    [ Wait
+                                    , Rewrite (PushDecree Double)
+                                    , Rewrite (WallDecree Reflect)
+                                    , Step Right
+                                    , Step Up
+                                    ]
+                                    e.game.actions
+                            ]
+                            entry
+
+                    Err message ->
+                        Expect.fail message
+        , test "moveResultJson: step right leva o cavaleiro à linha 5, coluna 1" <|
+            \_ ->
+                case decode Api.moveResultDecoder Fixtures.moveResultJson of
+                    Ok result ->
+                        Expect.all
+                            [ \r -> Expect.equal (at 5 1) r.game.state.knight
+                            , \r -> Expect.equal 1 r.game.state.turn
+                            , \r -> Expect.equal [ { position = at 4 3, direction = Up } ] r.game.state.walls
+                            , \r ->
+                                Expect.equal
+                                    [ KnightMoved (at 5 0) (at 5 1)
+                                    , WallMoved (at 5 3) (at 4 3)
+                                    ]
+                                    r.events
+                            , \r -> Expect.equal True (Castle.isLegal r.game (Step Left))
+                            ]
+                            result
+
+                    Err message ->
+                        Expect.fail message
+        , test "solutionJson: cinco passos para a direita" <|
+            \_ ->
+                decode Api.solutionDecoder Fixtures.solutionJson
+                    |> Expect.equal (Ok (List.repeat 5 (Step Right)))
+        , test "hintJson: andar para a direita, com justificativa" <|
+            \_ ->
+                case decode Api.hintDecoder Fixtures.hintJson of
+                    Ok hint ->
+                        Expect.all
+                            [ \h -> Expect.equal (Step Right) h.action
+                            , \h -> Expect.equal True (String.contains "Caminho mais curto: 5" h.reason)
+                            ]
+                            hint
+
+                    Err message ->
+                        Expect.fail message
+        ]
+
+
+
+-- IDA E VOLTA (encoder -> decoder)
+
+
+{-| Estado com muralhas, arqueiros e os dois decretos fora do padrão.
+-}
+richState : GameState
+richState =
+    { knight = at 0 0
+    , exit = at 5 5
+    , walls = [ { position = at 2 2, direction = Right }, { position = at 3 1, direction = Down } ]
+    , archers = [ { position = at 3 4, direction = Up }, { position = at 0 5, direction = Left } ]
+    , decrees = { wall = Reflect, push = Double }
+    , turn = 3
+    , limit = 10
+    , status = Playing
+    }
+
+
+allActions : List Action
+allActions =
+    List.concat
+        [ List.map Step directions
+        , [ Wait ]
+        , List.map Push directions
+        , [ Rewrite (WallDecree Block)
+          , Rewrite (WallDecree Reflect)
+          , Rewrite (PushDecree Single)
+          , Rewrite (PushDecree Double)
+          ]
+        ]
+
+
+directions : List Direction
+directions =
+    [ Up, Down, Left, Right ]
+
+
+roundTripTests : Test
+roundTripTests =
+    describe "decode (encode x) == Ok x"
+        [ test "GameState com muralhas, arqueiros e os dois decretos" <|
+            \_ ->
+                roundTrip Api.encodeGameState Api.gameStateDecoder richState
+                    |> Expect.equal (Ok richState)
+        , test "GameState vazio (sem muralhas nem arqueiros)" <|
+            \_ ->
+                let
+                    bare =
+                        { richState | walls = [], archers = [], decrees = { wall = Block, push = Single } }
+                in
+                roundTrip Api.encodeGameState Api.gameStateDecoder bare
+                    |> Expect.equal (Ok bare)
+        , describe "GameState em cada status"
+            (List.map
+                (\( name, status ) ->
+                    test name <|
+                        \_ ->
+                            roundTrip Api.encodeGameState Api.gameStateDecoder { richState | status = status }
+                                |> Expect.equal (Ok { richState | status = status })
+                )
+                [ ( "playing", Playing ), ( "won", Won ), ( "lost", Lost ) ]
+            )
+        , describe "cada forma de Action"
+            (List.map
+                (\action ->
+                    test (Castle.actionLabel action) <|
+                        \_ ->
+                            roundTrip Api.encodeAction Api.actionDecoder action
+                                |> Expect.equal (Ok action)
+                )
+                allActions
+            )
+        ]
+
+
+{-| O texto que o encoder escreve é o que `action_dict/2` do Prolog aceita.
+-}
+encodedShapeTests : Test
+encodedShapeTests =
+    describe "forma do JSON enviado ao servidor"
+        [ test "step" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeAction (Step Up))
+                    |> Expect.equal """{"type":"step","direction":"up"}"""
+        , test "wait" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeAction Wait)
+                    |> Expect.equal """{"type":"wait"}"""
+        , test "push" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeAction (Push Left))
+                    |> Expect.equal """{"type":"push","direction":"left"}"""
+        , test "rewrite" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeAction (Rewrite (WallDecree Reflect)))
+                    |> Expect.equal """{"type":"rewrite","decree":{"type":"wall","effect":"reflect"}}"""
+        , test "estado: posição e direção da muralha no mesmo objeto" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeGameState { richState | archers = [], walls = [ { position = at 2 2, direction = Right } ] })
+                    |> String.contains """"walls":[{"row":2,"col":2,"direction":"right"}]"""
+                    |> Expect.equal True
+        ]
+
+
+
+-- EVENTOS (JSON escrito à mão, no formato de event_dict/2)
+
+
+eventTests : Test
+eventTests =
+    describe "eventDecoder"
+        [ eventCase "knight_moved"
+            """{"type":"knight_moved","from":{"row":5,"col":0},"to":{"row":5,"col":1}}"""
+            (KnightMoved (at 5 0) (at 5 1))
+        , eventCase "knight_waited"
+            """{"type":"knight_waited"}"""
+            KnightWaited
+        , eventCase "wall_moved"
+            """{"type":"wall_moved","from":{"row":5,"col":3},"to":{"row":4,"col":3}}"""
+            (WallMoved (at 5 3) (at 4 3))
+        , eventCase "wall_bounced"
+            """{"type":"wall_bounced","at":{"row":0,"col":3},"direction":"down"}"""
+            (WallBounced (at 0 3) Down)
+        , eventCase "arrow_fired"
+            """{"type":"arrow_fired","from":{"row":2,"col":0},"path":[{"row":2,"col":1},{"row":2,"col":2}]}"""
+            (ArrowFired (at 2 0) [ at 2 1, at 2 2 ])
+        , eventCase "arrow_fired com trajetória vazia"
+            """{"type":"arrow_fired","from":{"row":2,"col":0},"path":[]}"""
+            (ArrowFired (at 2 0) [])
+        , eventCase "archer_pushed"
+            """{"type":"archer_pushed","from":{"row":3,"col":4},"to":{"row":3,"col":5}}"""
+            (ArcherPushed (at 3 4) (at 3 5))
+        , eventCase "archer_removed"
+            """{"type":"archer_removed","at":{"row":3,"col":5}}"""
+            (ArcherRemoved (at 3 5))
+        , eventCase "decree_rewritten (muralha)"
+            """{"type":"decree_rewritten","decree":{"type":"wall","effect":"reflect"}}"""
+            (DecreeRewritten (WallDecree Reflect))
+        , eventCase "decree_rewritten (empurrão)"
+            """{"type":"decree_rewritten","decree":{"type":"push","effect":"double"}}"""
+            (DecreeRewritten (PushDecree Double))
+        , eventCase "game_won"
+            """{"type":"game_won"}"""
+            GameWon
+        , eventCase "game_lost (threatened)"
+            """{"type":"game_lost","reason":"threatened"}"""
+            (GameLost Threatened)
+        , eventCase "game_lost (turn_limit)"
+            """{"type":"game_lost","reason":"turn_limit"}"""
+            (GameLost TurnLimit)
+        ]
+
+
+eventCase : String -> String -> Event -> Test
+eventCase name json expected =
+    test name <|
+        \_ ->
+            decode Api.eventDecoder json
+                |> Expect.equal (Ok expected)
+
+
+
+-- ENTRADAS INVÁLIDAS
+
+
+failureTests : Test
+failureTests =
+    describe "entradas fora do contrato falham"
+        [ test "linha 6 (fora do tabuleiro)" <|
+            \_ ->
+                decode Api.eventDecoder """{"type":"archer_removed","at":{"row":6,"col":0}}"""
+                    |> expectErrContaining "fora do tabuleiro"
+        , test "coluna -1 (fora do tabuleiro)" <|
+            \_ ->
+                decode Api.eventDecoder """{"type":"archer_removed","at":{"row":0,"col":-1}}"""
+                    |> expectErrContaining "fora do tabuleiro"
+        , test "direção \"north\"" <|
+            \_ ->
+                decode Api.actionDecoder """{"type":"step","direction":"north"}"""
+                    |> expectErrContaining "north"
+        , test "tipo de evento desconhecido" <|
+            \_ ->
+                decode Api.eventDecoder """{"type":"knight_flew"}"""
+                    |> expectErrContaining "knight_flew"
+        , test "estado sem o campo knight" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":8,"status":"playing"}"""
+                    |> expectErrContaining "knight"
+        , test "estado com cavaleiro fora do tabuleiro" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"knight":{"row":6,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":8,"status":"playing"}"""
+                    |> expectErrContaining "fora do tabuleiro"
+        , test "status desconhecido" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"knight":{"row":0,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":8,"status":"paused"}"""
+                    |> expectErrContaining "paused"
+        , test "efeito de decreto desconhecido" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"knight":{"row":0,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"melt","push":"single"},"turn":0,"limit":8,"status":"playing"}"""
+                    |> expectErrContaining "melt"
+        , test "tipo de ação desconhecido" <|
+            \_ ->
+                decode Api.actionDecoder """{"type":"jump"}"""
+                    |> expectErrContaining "jump"
+        , test "step sem direção" <|
+            \_ ->
+                decode Api.actionDecoder """{"type":"step"}"""
+                    |> expectErr
+        , test "rewrite sem decreto" <|
+            \_ ->
+                decode Api.actionDecoder """{"type":"rewrite"}"""
+                    |> expectErr
+        , test "tipo de decreto desconhecido" <|
+            \_ ->
+                decode Api.actionDecoder """{"type":"rewrite","decree":{"type":"moat","effect":"block"}}"""
+                    |> expectErrContaining "moat"
+        , test "motivo de derrota desconhecido" <|
+            \_ ->
+                decode Api.eventDecoder """{"type":"game_lost","reason":"boredom"}"""
+                    |> expectErrContaining "boredom"
+        , test "game_lost sem motivo" <|
+            \_ ->
+                decode Api.eventDecoder """{"type":"game_lost"}"""
+                    |> expectErr
+        , test "ameaça fora do tabuleiro dentro de um Game" <|
+            \_ ->
+                decode Api.gameDecoder
+                    ("""{"state":""" ++ validStateJson ++ ""","threats":[{"row":9,"col":9}],"actions":[]}""")
+                    |> expectErrContaining "fora do tabuleiro"
+        , test "ação desconhecida dentro de um Game" <|
+            \_ ->
+                decode Api.gameDecoder
+                    ("""{"state":""" ++ validStateJson ++ ""","threats":[],"actions":[{"type":"jump"}]}""")
+                    |> expectErrContaining "jump"
+        , test "resposta de jogada sem a lista de eventos" <|
+            \_ ->
+                decode Api.moveResultDecoder """{"game":{}}"""
+                    |> expectErr
+        ]
+
+
+validStateJson : String
+validStateJson =
+    """{"knight":{"row":0,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":8,"status":"playing"}"""
+
+
+
+-- TEXTOS DOS ERROS
+
+
+errorTextTests : Test
+errorTextTests =
+    describe "errorToString"
+        [ test "Rejected devolve o detail do servidor" <|
+            \_ ->
+                Api.errorToString (Api.Rejected "Jogada ilegal.")
+                    |> Expect.equal "Jogada ilegal."
+        , test "ServerError diz que o servidor não respondeu e pode estar desligado" <|
+            \_ ->
+                Api.errorToString (Api.ServerError 502)
+                    |> Expect.all
+                        [ \text -> Expect.equal True (String.contains "502" text)
+                        , \text -> Expect.equal True (String.contains "não respondeu" text)
+                        , \text -> Expect.equal True (String.contains "desligado" text)
+                        ]
+        , test "BadBody carrega a mensagem do decoder" <|
+            \_ ->
+                Api.errorToString (Api.BadBody "faltou knight")
+                    |> String.contains "faltou knight"
+                    |> Expect.equal True
+        , test "NetworkError e Timeout têm mensagens distintas" <|
+            \_ ->
+                Api.errorToString Api.NetworkError
+                    |> Expect.notEqual (Api.errorToString Api.Timeout)
+        ]
