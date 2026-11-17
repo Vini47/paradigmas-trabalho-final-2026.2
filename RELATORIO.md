@@ -85,6 +85,9 @@
 - Node.js 20.19 ou mais novo na série 20, ou 22.12 ou mais novo, com `npm` (usamos Node 24.21 e npm 11.19)
 - uv, que instala sozinho o Python 3.11 ou mais novo (usamos uv 0.9.17 e Python 3.12)
 - `make`
+- um compilador C: Xcode Command Line Tools no macOS (`xcode-select --install`)
+  ou `build-essential` no Debian/Ubuntu. O `janus-swi` só tem pacote pronto
+  para Windows; no macOS e no Linux, o `uv sync` compila a extensão na hora.
 
 O Elm 0.19.2, o `elm-format` e o `elm-test` são instalados pelo `npm` em
 `frontend/node_modules`. Nada precisa ser instalado globalmente.
@@ -115,8 +118,14 @@ npm install
 npm run dev
 ```
 
-Se o `uv sync` falhar ao instalar o `janus-swi`, confira primeiro se
-`swipl --version` funciona e depois leia a mensagem de erro.
+Se o `uv sync` falhar ao instalar o `janus-swi`, confira se `swipl --version`
+funciona e se há um compilador C. Se o SWI-Prolog foi atualizado depois da
+primeira instalação, o `janus-swi` guardado no cache ainda aponta para a
+versão antiga. Para compilá-lo de novo, rode na pasta `backend`:
+
+```sh
+uv sync --reinstall-package janus-swi --no-binary-package janus-swi --no-cache
+```
 
 **Testes:**
 
