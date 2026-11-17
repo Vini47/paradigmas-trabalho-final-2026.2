@@ -1,5 +1,5 @@
 /* ==========================================================================
-   style.css: todo o visual do Sudoku.
+   style.css: todo o visual do Castelo Inquieto.
 
    COMO ESTE ARQUIVO ESTÁ ORGANIZADO
    ---------------------------------
@@ -9,7 +9,7 @@
      4. VARIÁVEIS DE PERSONALIZAÇÃO  <- comece por aqui para mudar o estilo
      5. Base: fundo da página, textura, seleção de texto
      6. Componentes (classes semânticas usadas pelo Elm)
-     7. Animações e acessibilidade
+     7. Acessibilidade
 
    UTILITÁRIOS x CLASSES SEMÂNTICAS
    --------------------------------
@@ -18,7 +18,7 @@
    mas o código Elm fica cheio de detalhes visuais e difícil de ler.
 
    Aqui fazemos o contrário: o Elm usa nomes que dizem O QUE o elemento é
-   (`board`, `cell`, `number-key`), e este arquivo diz COMO ele aparece.
+   (`board`, `cell`, `action-button`), e este arquivo diz COMO ele aparece.
    Para não perder as vantagens do Tailwind, usamos `@apply`, que copia o
    CSS de classes utilitárias para dentro de uma classe nossa:
 
@@ -36,7 +36,7 @@
    Usamos uma versão simplificada do BEM (Bloco, Elemento, Modificador):
 
        .cell             bloco: uma casa do tabuleiro
-       .cell--selected   modificador: uma VARIAÇÃO do bloco (dois hífens)
+       .cell--threatened  modificador: uma VARIAÇÃO do bloco (dois hífens)
        .app-header       elemento/parte de um bloco maior (um hífen)
 
    O Elm liga e desliga modificadores com `classList`.
@@ -49,7 +49,7 @@
        .cell {
          color: black;
          &:hover { color: red; }        -> .cell:hover
-         &.cell--given { ... }          -> .cell.cell--given
+         &.cell--knight { ... }          -> .cell.cell--knight
        }
    ========================================================================== */
 
@@ -224,18 +224,12 @@
 
 :root {
   /* --- Tipografia --- */
-  --font-title: var(--font-display);  /* título "Sudoku" */
-  /* Todos os números usam UMA fonte geométrica. A origem de cada número
-     (pista, jogador, Prolog) é indicada só por peso, cor e fundo. Fontes
-     variáveis aceitam qualquer peso de 100 a 900, não só 400 e 700. */
-  --font-numbers: var(--font-sans);
-  --given-weight: 700;     /* pistas: firmes */
-  --guess-weight: 400;     /* jogador: mais leve */
-  --revealed-weight: 300;  /* Prolog: fino */
-  --marks-weight: 500;
+  --font-title: var(--font-display);  /* título "Castelo Inquieto" */
+  /* As peças do tabuleiro são letras (C, S, M, A) na fonte da interface. */
+  --font-pieces: var(--font-sans);
 
   /* --- Layout --- */
-  --panel-width: 18rem;  /* painel lateral (telas largas) */
+  --panel-width: 22rem;  /* painel lateral (telas largas) */
   --game-gap: 1.5rem;    /* espaço entre tabuleiro e painel */
 
   /* --- Tabuleiro --- */
@@ -254,23 +248,12 @@
     0 1px 2px color-mix(in oklch, var(--color-base-content) 10%, transparent),
     0 24px 48px -12px color-mix(in oklch, var(--color-primary) 35%, transparent);
 
-  /* --- Cores de estado das casas --- */
-  --cell-bg: transparent;
-  --cell-hover: color-mix(in oklch, var(--color-primary) 10%, transparent);
-  --cell-related: color-mix(in oklch, var(--color-primary) 7%, transparent);
-  --cell-same-value: color-mix(in oklch, var(--color-accent) 35%, transparent);
-  --cell-selected: var(--color-primary);
-  --cell-conflict: var(--color-error);
-  --given-color: var(--color-base-content);
-  --guess-color: var(--color-info);
-  --revealed-color: var(--color-success);
-
-  /* Fundo que indica a origem do número. Fica numa camada própria
-     (background-image), por cima da cor de estado (background-color), e por
-     isso convive com os destaques de linha, coluna e mesmo número. */
-  --given-tint: color-mix(in oklch, var(--color-base-content) 7%, transparent);
-  --guess-tint: color-mix(in oklch, var(--color-info) 11%, transparent);
-  --revealed-tint: color-mix(in oklch, var(--color-success) 11%, transparent);
+  /* --- Cores das peças e das casas ameaçadas --- */
+  --knight-color: var(--color-primary);
+  --exit-color: var(--color-success);
+  --wall-color: var(--color-neutral);
+  --archer-color: var(--color-secondary);
+  --threatened-color: var(--color-error);
 
   /* --- Fundo da página --- */
   /* Vários gradientes radiais sobrepostos formam um "mesh gradient". */
@@ -285,9 +268,6 @@
   --glass-bg: color-mix(in oklch, var(--color-base-100) 72%, transparent);
   --glass-border: color-mix(in oklch, var(--color-base-content) 10%, transparent);
   --glass-blur: 16px;
-
-  /* --- Movimento --- */
-  --speed: 1;  /* 2 = animações duas vezes mais lentas; 0.5 = mais rápidas */
 }
 
 /* Ajustes de algumas variáveis só no tema escuro. O primeiro seletor é o
@@ -423,10 +403,6 @@
 
   .app-footer {
     @apply px-4 pb-6 text-center text-sm opacity-60;
-
-    & kbd {
-      @apply kbd kbd-sm;
-    }
   }
 
   /* ---------- Layout do jogo ----------
@@ -461,16 +437,16 @@
     @apply flex min-h-14 items-center;
   }
 
-  /* ---------- Dificuldade ---------- */
+  /* ---------- Lista de puzzles ---------- */
 
-  .difficulty-picker {
-    @apply join w-full;
+  .puzzle-list {
+    @apply flex flex-wrap gap-2;
   }
 
-  .difficulty-option {
-    @apply btn join-item flex-1;
+  .puzzle-option {
+    @apply btn btn-sm;
 
-    &.difficulty-option--active {
+    &.puzzle-option--active {
       @apply btn-primary;
     }
   }
@@ -492,18 +468,47 @@
     @apply loading loading-dots loading-sm;
   }
 
+  /* ---------- Painel da partida ---------- */
+
+  .status {
+    @apply flex flex-col gap-1 text-sm;
+  }
+
+  .status-turn {
+    @apply text-base font-semibold;
+  }
+
+  /* Dica e solução. */
+  .note {
+    @apply flex flex-col gap-1 rounded-box p-3 text-sm;
+    background: color-mix(in oklch, var(--color-secondary) 12%, transparent);
+  }
+
+  .solution-list,
+  .event-log {
+    @apply ps-5 text-sm;
+  }
+
+  .solution-list {
+    @apply list-decimal;
+  }
+
+  .event-log {
+    @apply list-disc;
+  }
+
   /* ---------- Tabuleiro ----------
      `container-type: inline-size` transforma o tabuleiro num CONTAINER:
      dentro dele, a unidade `cqi` vale 1% da largura do tabuleiro. Assim o
-     tamanho dos números acompanha o tabuleiro, qualquer que seja a tela
+     tamanho das letras acompanha o tabuleiro, qualquer que seja a tela
      (veja `.cell`, abaixo).
 
-     `grid-rows-9` é tão necessário quanto `grid-cols-9`: sem ele, a altura
+     `grid-rows-6` é tão necessário quanto `grid-cols-6`: sem ele, a altura
      de cada linha depende do conteúdo, e uma linha vazia fica mais baixa que
-     uma linha com números. Com os dois, as 81 casas têm o mesmo tamanho. */
+     uma linha com peças. Com os dois, as 36 casas têm o mesmo tamanho. */
 
   .board {
-    @apply relative grid grid-cols-9 grid-rows-9 overflow-hidden;
+    @apply relative grid grid-cols-6 grid-rows-6 overflow-hidden;
     width: var(--board-size);
     aspect-ratio: 1;
     container-type: inline-size;
@@ -511,242 +516,84 @@
     border-radius: var(--board-radius);
     background: var(--color-base-100);
     box-shadow: var(--board-shadow);
-    transition: box-shadow calc(300ms * var(--speed));
-
-    /* `:has()` é o "seletor pai" do CSS: seleciona o tabuleiro SE ele
-       contiver uma casa em conflito. Nenhum código Elm foi necessário. */
-    &:has(.cell--conflict) {
-      box-shadow:
-        var(--board-shadow),
-        0 0 0 6px color-mix(in oklch, var(--cell-conflict) 20%, transparent);
-    }
   }
 
-  /* Tabuleiro resolvido: uma borda de gradiente cônico girando.
-     O `::after` fica por cima, e `mask` recorta só a moldura (a área do
-     `content-box` é removida pela `mask-composite: exclude`). */
-  .board--solved::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    padding: 4px;
-    border-radius: inherit;
-    pointer-events: none;
-    background: conic-gradient(from var(--angle), var(--color-primary), var(--color-secondary), var(--color-accent), var(--color-success), var(--color-primary));
-    mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-    mask-composite: exclude;
-    animation: spin-angle calc(3s * var(--speed)) linear infinite;
+  /* Ocupa o lugar do tabuleiro enquanto nenhum puzzle foi escolhido. */
+  .board-placeholder {
+    @apply flex items-center justify-center p-6 text-center text-sm opacity-60;
+    width: var(--board-size);
+    aspect-ratio: 1;
+    border: 2px dashed var(--board-line-color);
+    border-radius: var(--board-radius);
   }
 
-  /* ---------- Casas ---------- */
+  /* ---------- Casas ----------
+     As 36 casas são filhas do tabuleiro, em ordem de leitura. Cada peça é
+     uma letra (C, S, M, A) colorida pelo modificador da casa; as muralhas e
+     os arqueiros ganham também uma seta (`.cell-direction`). */
 
   .cell {
     @apply relative flex items-center justify-center select-none;
-    /* 100cqi = largura do tabuleiro; / 9 = largura de uma casa. */
-    font-family: var(--font-numbers);
-    font-size: calc(100cqi / 9 * 0.52);
-    font-variant-numeric: tabular-nums;
+    /* 100cqi = largura do tabuleiro; / 6 = largura de uma casa. */
+    font-family: var(--font-pieces);
+    font-size: calc(100cqi / 6 * 0.42);
+    font-weight: 700;
     line-height: 1;
-    /* Duas camadas de fundo: a cor de estado (seleção, destaques) e, por
-       cima, o tingido de origem. Um gradiente de uma cor só,
-       `linear-gradient(X, X)`, é o truque para usar uma COR como imagem. */
-    --cell-tint: transparent;
-    background-color: var(--cell-bg);
-    background-image: linear-gradient(var(--cell-tint), var(--cell-tint));
     border-right: var(--board-line-thin) solid var(--board-line-color);
     border-bottom: var(--board-line-thin) solid var(--board-line-color);
-    transition: background-color calc(120ms * var(--speed)), color calc(120ms * var(--speed));
-    cursor: pointer;
 
-    /* Linhas grossas dos blocos 3x3, calculadas só com CSS.
-       As 81 casas são filhas do tabuleiro, em ordem de leitura.
-       `:nth-child(9n + 3)` = 3ª, 12ª, 21ª... casa = coluna 3 de cada linha. */
-    &:nth-child(9n + 3),
-    &:nth-child(9n + 6) {
-      border-right: var(--board-line-thick) solid var(--board-box-color);
-    }
-    /* `:nth-child(n + 19):nth-child(-n + 27)` = da 19ª à 27ª casa = linha 3. */
-    &:nth-child(n + 19):nth-child(-n + 27),
-    &:nth-child(n + 46):nth-child(-n + 54) {
-      border-bottom: var(--board-line-thick) solid var(--board-box-color);
-    }
     /* Última coluna e última linha não precisam de borda (o tabuleiro já tem). */
-    &:nth-child(9n)       { border-right: none; }
-    &:nth-child(n + 73)   { border-bottom: none; }
-
-    &:hover {
-      background-color: var(--cell-hover);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--color-primary);
-      outline-offset: -3px;
-    }
+    &:nth-child(6n)     { border-right: none; }
+    &:nth-child(n + 31) { border-bottom: none; }
   }
 
-  /* Modificadores de destaque. A ORDEM importa: com a mesma especificidade,
-     a regra que vem depois vence. Por isso "selecionada" vem por último. */
-  .cell--related    { --cell-bg: var(--cell-related); }
-  .cell--same-value { --cell-bg: var(--cell-same-value); }
+  .cell--knight {
+    background-color: var(--knight-color);
+    color: var(--color-primary-content);
+  }
 
-  /* Conflito: listras diagonais feitas com `repeating-linear-gradient`. */
-  .cell--conflict {
-    color: var(--cell-conflict);
+  .cell--exit {
+    background-color: var(--exit-color);
+    color: var(--color-success-content);
+  }
+
+  .cell--wall {
+    background-color: var(--wall-color);
+    color: var(--color-neutral-content);
+  }
+
+  .cell--archer {
+    background-color: var(--archer-color);
+    color: var(--color-secondary-content);
+  }
+
+  /* Casa ameaçada: listras diagonais feitas com `repeating-linear-gradient`.
+     Ficam na camada `background-image`, por cima da cor da peça, então a
+     ameaça aparece mesmo sobre o cavaleiro. */
+  .cell--threatened {
     background-image: repeating-linear-gradient(
       -45deg,
-      color-mix(in oklch, var(--cell-conflict) 16%, transparent) 0 4px,
+      color-mix(in oklch, var(--threatened-color) 35%, transparent) 0 4px,
       transparent 4px 9px
     );
+    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--threatened-color) 60%, transparent);
   }
 
-  .cell--selected {
-    --cell-bg: var(--cell-selected);
-    color: var(--color-primary-content);
-    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--color-primary-content) 35%, transparent);
-
-    &:hover { background-color: var(--cell-bg); }
-
-    /* Na casa selecionada, o tingido de origem sairia "sujo" sobre a cor
-       forte da seleção. Então o desligamos. */
-    &, &.cell--conflict { background-image: none; }
-
-    &.cell--conflict {
-      background-color: var(--cell-conflict);
-      color: var(--color-error-content);
-    }
-  }
-
-  /* Tipos de número */
-
-  /* Os três tipos de número só mudam variáveis: peso, cor e tingido.
-     `:not(A, B)` exclui as casas selecionadas ou em conflito, que têm cores
-     próprias definidas acima. */
-
-  .cell--given {
-    --cell-tint: var(--given-tint);
-    font-weight: var(--given-weight);
-
-    &:not(.cell--selected, .cell--conflict) {
-      color: var(--given-color);
-    }
-  }
-
-  .cell--guess {
-    --cell-tint: var(--guess-tint);
-    font-weight: var(--guess-weight);
-
-    &:not(.cell--selected, .cell--conflict) {
-      color: var(--guess-color);
-    }
-  }
-
-  .cell--revealed {
-    --cell-tint: var(--revealed-tint);
-    font-weight: var(--revealed-weight);
-
-    &:not(.cell--selected, .cell--conflict) {
-      color: var(--revealed-color);
-    }
-  }
-
-  /* As animações rodam quando a classe aparece na casa. Animamos o <span>
-     do número, e não a casa: um `transform` na casa moveria também as
-     bordas, e as linhas da grade "tremeriam". */
-  .cell-value {
-    display: inline-block;
-  }
-  .cell--guess .cell-value {
-    animation: pop calc(220ms * var(--speed)) ease-out;
-  }
-  .cell--revealed .cell-value {
-    animation: reveal calc(500ms * var(--speed)) ease-out;
-  }
-
-  /* ---------- Marcações de canto ----------
-     A casa ganha uma grade 3x3 invisível. O Elm só coloca as marcações em
-     ordem crescente, e é o CSS que decide onde cada uma fica: 1ª marcação no
-     canto superior esquerdo, 2ª no superior direito, etc. `grid-area:
-     linha / coluna` posiciona um item na grade.
-
-         1 5 2
-         7 9 8
-         3 6 4
-  */
-
-  .corner-marks {
-    @apply absolute grid grid-cols-3 grid-rows-3;
-    inset: 7%;
-    font-size: calc(100cqi / 9 * 0.24);
-    font-weight: var(--marks-weight);
-  }
-
-  .corner-mark {
-    @apply flex items-center justify-center opacity-70;
-
-    &:nth-child(1) { grid-area: 1 / 1; }
-    &:nth-child(2) { grid-area: 1 / 3; }
-    &:nth-child(3) { grid-area: 3 / 1; }
-    &:nth-child(4) { grid-area: 3 / 3; }
-    &:nth-child(5) { grid-area: 1 / 2; }
-    &:nth-child(6) { grid-area: 3 / 2; }
-    &:nth-child(7) { grid-area: 2 / 1; }
-    &:nth-child(8) { grid-area: 2 / 3; }
-    &:nth-child(9) { grid-area: 2 / 2; }
-  }
-
-  .corner-mark--highlight {
-    @apply font-bold opacity-100;
-    color: var(--color-accent-content);
-    background: var(--color-accent);
-    border-radius: 999px;
-  }
-
-  /* ---------- Teclado numérico ---------- */
-
-  .number-pad {
-    @apply grid grid-cols-3 gap-2;
-  }
-
-  .number-key {
-    @apply btn btn-lg aspect-square h-auto border-0 text-2xl;
-    font-family: var(--font-numbers);
-    font-weight: 500;
-    background: color-mix(in oklch, var(--color-base-content) 6%, transparent);
-    transition: transform calc(100ms * var(--speed)), background-color calc(150ms * var(--speed));
-
-    &:hover:not(:disabled) {
-      background: color-mix(in oklch, var(--color-primary) 18%, transparent);
-    }
-    &:active:not(:disabled) {
-      transform: scale(0.94);
-    }
-  }
-
-  /* O Elm marca o modo atual com um atributo: <div class="app" data-mode="marks">.
-     Seletores de atributo `[nome="valor"]` permitem estilizar por estado
-     sem criar uma classe nova. No modo de marcação, o número do botão vai
-     para o canto, imitando uma marcação. */
-  [data-mode="marks"] .number-key {
-    @apply items-start justify-start p-2 text-base;
-    background: color-mix(in oklch, var(--color-warning) 25%, transparent);
-  }
-
-  .erase-key {
-    @apply btn btn-lg btn-ghost col-span-1 h-auto min-h-12 text-xl;
-  }
-
-  .mode-toggle {
-    @apply btn btn-lg col-span-2 h-auto min-h-12;
-
-    &.mode-toggle--on {
-      @apply btn-warning;
-    }
+  .cell-direction {
+    @apply absolute;
+    top: 6%;
+    right: 10%;
+    font-size: calc(100cqi / 6 * 0.24);
   }
 
   /* ---------- Ações ---------- */
 
   .actions {
-    @apply grid grid-cols-3 gap-2;
+    @apply grid grid-cols-2 gap-2;
+  }
+
+  .actions--help {
+    @apply grid-cols-3;
   }
 
   .action-button          { @apply btn; }
@@ -755,33 +602,9 @@
   .action-button--reset   { @apply btn-ghost; }
 }
 
-
 /* ==========================================================================
-   7. ANIMAÇÕES E ACESSIBILIDADE
+   7. ACESSIBILIDADE
    ========================================================================== */
-
-/* `@property` registra uma variável com TIPO. Sem isso, o navegador não
-   sabe interpolar `--angle` e a animação "pularia" de 0 para 360 graus. */
-@property --angle {
-  syntax: "<angle>";
-  initial-value: 0deg;
-  inherits: false;
-}
-
-@keyframes spin-angle {
-  to { --angle: 360deg; }
-}
-
-@keyframes pop {
-  0%   { transform: scale(0.6); opacity: 0; }
-  70%  { transform: scale(1.12); }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes reveal {
-  0%   { filter: blur(6px); opacity: 0; transform: translateY(20%); }
-  100% { filter: blur(0); opacity: 1; transform: none; }
-}
 
 /* Quem configurou o sistema para "reduzir movimento" não vê animações. */
 @media (prefers-reduced-motion: reduce) {

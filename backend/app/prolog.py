@@ -4,11 +4,13 @@ janus (pacote `janus-swi`) embute o SWI-Prolog dentro do processo Python.
 Não há servidor Prolog separado nem troca de mensagens: chamamos predicados
 diretamente e recebemos as respostas como dicionários Python.
 
-Conversão automática de tipos (Python -> Prolog):
-    int          -> inteiro
-    str          -> string  (use janus.Term / átomos com cuidado, veja abaixo)
-    list         -> lista
-    dict         -> dict do SWI-Prolog
+Conversão automática de tipos:
+    Python -> Prolog:  int -> inteiro, str -> string, list -> lista,
+                       dict -> dict do SWI-Prolog
+    Prolog -> Python:  inteiro -> int, string e ÁTOMO -> str, lista -> list,
+                       dict -> dict. Termos compostos (como `1-2` ou
+                       `step(up)`) NÃO atravessam: por isso a fachada
+                       `api.pl` só devolve dicts, listas, átomos e números.
 
 Para mais detalhes: https://www.swi-prolog.org/pldoc/man?section=janus
 
@@ -20,54 +22,46 @@ from pathlib import Path
 
 import janus_swi as janus
 
-Grid = list[list[int]]
+PROLOG_FILE = Path(__file__).parent.parent / "prolog" / "api.pl"
 
-PROLOG_FILE = Path(__file__).parent.parent / "prolog" / "sudoku.pl"
-
-# consult/1 carrega o arquivo .pl, como `?- [sudoku].` no terminal do swipl.
+# consult/1 carrega o arquivo .pl (e, por ele, o resto do núcleo do Castelo),
+# como `?- [api].` no terminal do swipl.
 janus.consult(str(PROLOG_FILE))
 
 
-class NoSolution(Exception):
-    """O tabuleiro enviado não tem solução."""
+class ApiRejected(Exception):
+    """A fachada recusou o pedido; `code` é o átomo de erro de api.pl."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
 
 
-class BoardComplete(Exception):
-    """O tabuleiro não tem casas vazias: não há dica para dar."""
+def _result(query: str, inputs: dict | None = None):
+    # query_once devolve um dict com uma chave por variável NOMEADA da
+    # consulta. Só `Result` pode ter nome: as internas começam com `_`, pois
+    # um termo composto numa variável nomeada falharia na conversão.
+    result = janus.query_once(query, inputs or {})["Result"]
+    # Os predicados de api.pl devolvem um dict/lista de resposta ou um átomo
+    # de erro; átomos chegam ao Python como `str`.
+    if isinstance(result, str):
+        raise ApiRejected(result)
+    return result
 
 
-def solve(puzzle: Grid) -> Grid:
-    # query_once executa a consulta e devolve um dict com as variáveis da
-    # consulta (em maiúsculas, como no Prolog) e a chave 'truth', que diz se
-    # a consulta teve sucesso.
-    result = janus.query_once("sudoku:solve(Puzzle, Solution)", {"Puzzle": puzzle})
-    if not result["truth"]:
-        raise NoSolution
-    return result["Solution"]
+def puzzles() -> list[dict]:
+    return _result("api:api_puzzles(Result)")
 
 
-def generate(difficulty: str) -> Grid:
-    # Strings do Python viram strings do Prolog, mas generate/2 espera um
-    # ÁTOMO (easy, medium, hard). atom_string/2 faz a conversão do lado Prolog.
-    result = janus.query_once(
-        "atom_string(D, Name), sudoku:generate(D, Puzzle)", {"Name": difficulty}
+def move(state: dict, action: dict) -> dict:
+    return _result(
+        "api:api_move(_State, _Action, Result)", {"_State": state, "_Action": action}
     )
-    return result["Puzzle"]
 
 
-def hint(board: Grid) -> tuple[int, int, int]:
-    result = janus.query_once("sudoku:hint(Board, Result)", {"Board": board})["Result"]
-    # hint/2 sempre tem sucesso e devolve, em Result, uma lista [Linha,
-    # Coluna, Valor] ou um dos átomos `complete` e `unsolvable` (átomos
-    # chegam ao Python como strings). Quem decidiu o que aconteceu foi o
-    # Prolog; aqui só traduzimos cada caso. O `match` do Python escolhe o
-    # ramo pela FORMA do valor, parecido com o casamento de padrões do
-    # Prolog e do Elm.
-    match result:
-        case "complete":
-            raise BoardComplete
-        case "unsolvable":
-            raise NoSolution
-        case [row, col, value]:
-            return row, col, value
-    raise ValueError(f"resultado inesperado de hint/2: {result!r}")
+def solve(state: dict) -> dict:
+    return _result("api:api_solve(_State, Result)", {"_State": state})
+
+
+def hint(state: dict) -> dict:
+    return _result("api:api_hint(_State, Result)", {"_State": state})

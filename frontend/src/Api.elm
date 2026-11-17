@@ -1,9 +1,23 @@
 module Api exposing
-    ( Difficulty(..)
+    ( Error(..)
     , Hint
-    , difficultyLabel
-    , generate
+    , MoveResult
+    , PuzzleEntry
+    , actionDecoder
+    , encodeAction
+    , encodeGameState
+    , errorToString
+    , eventDecoder
+    , fromResponse
+    , gameDecoder
+    , gameStateDecoder
     , hint
+    , hintDecoder
+    , move
+    , moveResultDecoder
+    , puzzleEntryDecoder
+    , puzzles
+    , solutionDecoder
     , solve
     )
 
@@ -13,175 +27,617 @@ Em Elm, uma requisição HTTP não "acontece" quando chamamos uma função. As
 funções deste módulo devolvem um `Cmd msg`: uma DESCRIÇÃO do efeito que
 queremos. Quem executa o efeito é o runtime do Elm; quando a resposta chega,
 ele chama nosso `update` com a mensagem que indicamos (por exemplo,
-`GotPuzzle resultado`). É assim que o Elm mantém todas as funções puras.
+`GotMove resultado`). É assim que o Elm mantém todas as funções puras.
 
 As URLs começam com `/api/...`. Em desenvolvimento, o Vite repassa essas
 requisições para o backend em <http://localhost:8000> (veja vite.config.js).
 
+Os formatos JSON são os de `state_dict/2`, `action_dict/2` e `event_dict/2`
+do `backend/prolog/state.pl`. Os decoders são ESTRITOS: posição fora do
+tabuleiro, texto desconhecido (direção, decreto, status, tipo de evento) ou
+campo faltando fazem a decodificação falhar com uma mensagem. Nunca
+inventamos um valor padrão, porque isso esconderia uma mudança no contrato.
+
 -}
 
+import Castle
+    exposing
+        ( Action(..)
+        , Archer
+        , Decree(..)
+        , Decrees
+        , Direction(..)
+        , Event(..)
+        , Game
+        , GameState
+        , LossReason(..)
+        , Position
+        , PushRange(..)
+        , Status(..)
+        , Wall
+        , WallEffect(..)
+        )
 import Http
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
-import Sudoku exposing (Board)
 
 
-type Difficulty
-    = Easy
-    | Medium
-    | Hard
+
+-- RESPOSTAS
 
 
-difficultyLabel : Difficulty -> String
-difficultyLabel difficulty =
-    case difficulty of
-        Easy ->
-            "Fácil"
-
-        Medium ->
-            "Médio"
-
-        Hard ->
-            "Difícil"
-
-
-{-| Nome usado pela API (e pelo Prolog: são os átomos easy/medium/hard).
+{-| Um puzzle da lista: seu número e a partida inicial.
 -}
-difficultyToString : Difficulty -> String
-difficultyToString difficulty =
-    case difficulty of
-        Easy ->
-            "easy"
-
-        Medium ->
-            "medium"
-
-        Hard ->
-            "hard"
+type alias PuzzleEntry =
+    { id : Int
+    , game : Game
+    }
 
 
-{-| Um _record_ (registro): um conjunto de campos com nome. O `type alias`
-também cria automaticamente uma função construtora `Hint : Int -> Int -> Int
--> Hint`, que usamos no decoder abaixo.
+{-| Resposta de uma jogada: a nova partida e os eventos do turno, em ordem.
+-}
+type alias MoveResult =
+    { game : Game
+    , events : List Event
+    }
+
+
+{-| Dica: a próxima ação e a justificativa em texto.
 -}
 type alias Hint =
-    { row : Int
-    , col : Int
-    , value : Int
+    { action : Action
+    , reason : String
     }
+
+
+
+-- ERROS
+
+
+{-| Tudo o que pode dar errado numa requisição.
+
+  - `NetworkError`: a requisição nem chegou ao servidor.
+  - `Timeout`: o servidor não respondeu a tempo.
+  - `Rejected`: o servidor recusou (422) e explicou o motivo em `detail`.
+  - `ServerError`: qualquer outro status de erro, ou 422 sem `detail` em texto.
+    Atrás do proxy do Vite, um backend desligado chega como 5xx.
+  - `BadBody`: resposta 200 que não bate com o contrato; leva a mensagem do
+    decoder.
+
+-}
+type Error
+    = NetworkError
+    | Timeout
+    | Rejected String
+    | ServerError Int
+    | BadBody String
+
+
+errorToString : Error -> String
+errorToString error =
+    case error of
+        NetworkError ->
+            "Não foi possível falar com o servidor. Verifique a conexão."
+
+        Timeout ->
+            "O servidor demorou demais para responder."
+
+        Rejected detail ->
+            detail
+
+        ServerError status ->
+            "O servidor não respondeu como esperado (código "
+                ++ String.fromInt status
+                ++ "). Ele pode estar desligado."
+
+        BadBody message ->
+            "Resposta inesperada do servidor: " ++ message
 
 
 
 -- REQUISIÇÕES
 --
 -- Todas recebem uma função `toMsg` que diz como embrulhar o resultado numa
--- mensagem. `Result String a` é: ou `Ok valor`, ou `Err mensagemDeErro`.
+-- mensagem. `Result Error a` é: ou `Ok valor`, ou `Err erro`.
+--
+-- Usamos `Http.request` (e não `Http.get`/`Http.post`) porque só ele aceita
+-- um `timeout`, e assim nenhuma requisição deixa a tela esperando para sempre.
 
 
-generate : Difficulty -> (Result String Board -> msg) -> Cmd msg
-generate difficulty toMsg =
-    Http.post
-        { url = "/api/generate"
+puzzles : (Result Error (List PuzzleEntry) -> msg) -> Cmd msg
+puzzles toMsg =
+    request
+        { method = "GET"
+        , url = "/api/puzzles"
+        , body = Http.emptyBody
+        , timeout = 10000
+        , decoder = Decode.list puzzleEntryDecoder
+        , toMsg = toMsg
+        }
+
+
+move : GameState -> Action -> (Result Error MoveResult -> msg) -> Cmd msg
+move state action toMsg =
+    request
+        { method = "POST"
+        , url = "/api/move"
         , body =
             Http.jsonBody
-                (Encode.object [ ( "difficulty", Encode.string (difficultyToString difficulty) ) ])
-        , expect = expectJson toMsg boardDecoder
+                (Encode.object
+                    [ ( "state", encodeGameState state )
+                    , ( "action", encodeAction action )
+                    ]
+                )
+        , timeout = 10000
+        , decoder = moveResultDecoder
+        , toMsg = toMsg
         }
 
 
-solve : Board -> (Result String Board -> msg) -> Cmd msg
-solve board toMsg =
-    Http.post
-        { url = "/api/solve"
-        , body = Http.jsonBody (encodeBoard board)
-        , expect = expectJson toMsg boardDecoder
+{-| O timeout (15 s) fica acima do teto de 10 s da busca no Prolog, para que o
+normal seja receber o 422 com a mensagem "A busca demorou demais." (o teto fica em
+`default_search_seconds/1`, no `backend/prolog/api.pl`).
+-}
+solve : GameState -> (Result Error (List Action) -> msg) -> Cmd msg
+solve state toMsg =
+    request
+        { method = "POST"
+        , url = "/api/solve"
+        , body = Http.jsonBody (Encode.object [ ( "state", encodeGameState state ) ])
+        , timeout = 15000
+        , decoder = solutionDecoder
+        , toMsg = toMsg
         }
 
 
-hint : Board -> (Result String Hint -> msg) -> Cmd msg
-hint board toMsg =
-    Http.post
-        { url = "/api/hint"
-        , body = Http.jsonBody (encodeBoard board)
-        , expect = expectJson toMsg hintDecoder
+hint : GameState -> (Result Error Hint -> msg) -> Cmd msg
+hint state toMsg =
+    request
+        { method = "POST"
+        , url = "/api/hint"
+        , body = Http.jsonBody (Encode.object [ ( "state", encodeGameState state ) ])
+        , timeout = 15000
+        , decoder = hintDecoder
+        , toMsg = toMsg
         }
 
 
+request :
+    { method : String
+    , url : String
+    , body : Http.Body
+    , timeout : Float
+    , decoder : Decoder a
+    , toMsg : Result Error a -> msg
+    }
+    -> Cmd msg
+request config =
+    Http.request
+        { method = config.method
+        , headers = []
+        , url = config.url
+        , body = config.body
+        , expect = expectApi config.toMsg config.decoder
+        , timeout = Just config.timeout
+        , tracker = Nothing
+        }
 
--- JSON
+
+{-| Versão própria de `Http.expectJson`. A original descarta o corpo das
+respostas de erro, mas o nosso backend explica a recusa em `{"detail": "..."}`.
+-}
+expectApi : (Result Error a -> msg) -> Decoder a -> Http.Expect msg
+expectApi toMsg decoder =
+    Http.expectStringResponse toMsg (fromResponse decoder)
+
+
+{-| Traduz uma resposta HTTP crua no nosso `Result Error a`. É uma função PURA
+(não executa nada), e por isso os testes conseguem chamá-la com respostas
+montadas à mão, sem servidor.
+-}
+fromResponse : Decoder a -> Http.Response String -> Result Error a
+fromResponse decoder response =
+    case response of
+        Http.GoodStatus_ _ body ->
+            Decode.decodeString decoder body
+                |> Result.mapError (\err -> BadBody (Decode.errorToString err))
+
+        Http.BadStatus_ metadata body ->
+            Err (badStatus metadata.statusCode body)
+
+        Http.BadUrl_ _ ->
+            -- As URLs são constantes deste módulo; chegar aqui é, na
+            -- prática, a requisição não ter saído do navegador.
+            Err NetworkError
+
+        Http.Timeout_ ->
+            Err Timeout
+
+        Http.NetworkError_ ->
+            Err NetworkError
+
+
+{-| Só um 422 cujo corpo tenha `detail` em texto é uma recusa explicada; o resto
+(inclusive um 422 sem `detail` em texto) é falha do servidor.
+-}
+badStatus : Int -> String -> Error
+badStatus status body =
+    case ( status, Decode.decodeString (Decode.field "detail" Decode.string) body ) of
+        ( 422, Ok detail ) ->
+            Rejected detail
+
+        _ ->
+            ServerError status
+
+
+
+-- DECODERS
 --
 -- Elm não converte JSON em valores "magicamente". Escrevemos DECODERS, que
 -- descrevem a forma esperada do JSON. Se o JSON vier diferente, a decodificação
 -- falha com uma mensagem de erro, em vez de gerar um valor inválido.
 
 
-{-| Envia `{"board": [[5,3,0,...], ...]}`.
--}
-encodeBoard : Board -> Encode.Value
-encodeBoard board =
-    Encode.object
-        [ ( "board", Encode.list (Encode.list Encode.int) (Sudoku.toLists board) ) ]
+puzzleEntryDecoder : Decoder PuzzleEntry
+puzzleEntryDecoder =
+    Decode.map2 PuzzleEntry
+        (Decode.field "id" Decode.int)
+        (Decode.field "game" gameDecoder)
 
 
-{-| Lê `{"board": [[...], ...]}`. Decoders se combinam como peças de Lego:
-`Decode.list (Decode.list Decode.int)` é "uma lista de listas de inteiros".
--}
-boardDecoder : Decoder Board
-boardDecoder =
-    Decode.field "board" (Decode.list (Decode.list Decode.int))
-        |> Decode.map Sudoku.fromLists
+moveResultDecoder : Decoder MoveResult
+moveResultDecoder =
+    Decode.map2 MoveResult
+        (Decode.field "game" gameDecoder)
+        (Decode.field "events" (Decode.list eventDecoder))
 
 
-{-| `Decode.map3` junta três decoders e passa os três resultados para a
-função `Hint` (o construtor do record).
--}
 hintDecoder : Decoder Hint
 hintDecoder =
-    Decode.map3 Hint
+    Decode.map2 Hint
+        (Decode.field "action" actionDecoder)
+        (Decode.field "reason" Decode.string)
+
+
+{-| Lê `{"actions": [...]}` da rota `/api/solve`.
+-}
+solutionDecoder : Decoder (List Action)
+solutionDecoder =
+    Decode.field "actions" (Decode.list actionDecoder)
+
+
+gameDecoder : Decoder Game
+gameDecoder =
+    Decode.map3 Game
+        (Decode.field "state" gameStateDecoder)
+        (Decode.field "threats" (Decode.list positionDecoder))
+        (Decode.field "actions" (Decode.list actionDecoder))
+
+
+gameStateDecoder : Decoder GameState
+gameStateDecoder =
+    Decode.map8 GameState
+        (Decode.field "knight" positionDecoder)
+        (Decode.field "exit" positionDecoder)
+        (Decode.field "walls" (Decode.list wallDecoder))
+        (Decode.field "archers" (Decode.list archerDecoder))
+        (Decode.field "decrees" decreesDecoder)
+        (Decode.field "turn" Decode.int)
+        (Decode.field "limit" Decode.int)
+        (Decode.field "status" statusDecoder)
+
+
+{-| Lê `{"row": 5, "col": 1}`. Passa por `Castle.position`, que recusa casas
+fora do tabuleiro.
+-}
+positionDecoder : Decoder Position
+positionDecoder =
+    Decode.map2 Tuple.pair
         (Decode.field "row" Decode.int)
         (Decode.field "col" Decode.int)
-        (Decode.field "value" Decode.int)
+        |> Decode.andThen
+            (\( r, c ) ->
+                case Castle.position r c of
+                    Just pos ->
+                        Decode.succeed pos
+
+                    Nothing ->
+                        Decode.fail
+                            ("posição fora do tabuleiro: linha "
+                                ++ String.fromInt r
+                                ++ ", coluna "
+                                ++ String.fromInt c
+                            )
+            )
 
 
-
--- TRATAMENTO DE ERROS
---
--- `Http.expectJson` já existe, mas quando o servidor responde com erro (ex.:
--- 422) ele descarta o corpo da resposta. Nosso backend manda uma mensagem útil
--- em `{"detail": "..."}`, então escrevemos nossa própria versão, que olha o
--- corpo e devolve sempre um `Result String a` com mensagens em português.
-
-
-expectJson : (Result String a -> msg) -> Decoder a -> Http.Expect msg
-expectJson toMsg decoder =
-    Http.expectStringResponse toMsg <|
-        \response ->
-            case response of
-                Http.GoodStatus_ _ body ->
-                    Decode.decodeString decoder body
-                        |> Result.mapError (\_ -> "Resposta inesperada do servidor.")
-
-                Http.BadStatus_ metadata body ->
-                    Err (errorDetail metadata.statusCode body)
-
-                Http.BadUrl_ url ->
-                    Err ("URL inválida: " ++ url)
-
-                Http.Timeout_ ->
-                    Err "O servidor demorou demais para responder."
-
-                Http.NetworkError_ ->
-                    Err "Não foi possível falar com o servidor. O backend está rodando?"
-
-
-{-| Tenta extrair o campo `detail` (quando ele é uma string). Se não der,
-monta uma mensagem genérica com o código HTTP.
+{-| Muralha: a posição e a direção ficam no mesmo objeto JSON
+(`{"row", "col", "direction"}`).
 -}
-errorDetail : Int -> String -> String
-errorDetail status body =
-    case Decode.decodeString (Decode.field "detail" Decode.string) body of
-        Ok detail ->
-            detail
+wallDecoder : Decoder Wall
+wallDecoder =
+    Decode.map2 Wall positionDecoder (Decode.field "direction" directionDecoder)
 
-        Err _ ->
-            "Erro no servidor (código " ++ String.fromInt status ++ ")."
+
+archerDecoder : Decoder Archer
+archerDecoder =
+    Decode.map2 Archer positionDecoder (Decode.field "direction" directionDecoder)
+
+
+decreesDecoder : Decoder Decrees
+decreesDecoder =
+    Decode.map2 Decrees
+        (Decode.field "wall" wallEffectDecoder)
+        (Decode.field "push" pushRangeDecoder)
+
+
+actionDecoder : Decoder Action
+actionDecoder =
+    Decode.field "type" Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "step" ->
+                        Decode.map Step (Decode.field "direction" directionDecoder)
+
+                    "wait" ->
+                        Decode.succeed Wait
+
+                    "push" ->
+                        Decode.map Push (Decode.field "direction" directionDecoder)
+
+                    "rewrite" ->
+                        Decode.map Rewrite (Decode.field "decree" decreeDecoder)
+
+                    _ ->
+                        Decode.fail ("tipo de ação desconhecido: " ++ kind)
+            )
+
+
+{-| Lê `{"type": "wall", "effect": "reflect"}`.
+-}
+decreeDecoder : Decoder Decree
+decreeDecoder =
+    Decode.field "type" Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "wall" ->
+                        Decode.map WallDecree (Decode.field "effect" wallEffectDecoder)
+
+                    "push" ->
+                        Decode.map PushDecree (Decode.field "effect" pushRangeDecoder)
+
+                    _ ->
+                        Decode.fail ("tipo de decreto desconhecido: " ++ kind)
+            )
+
+
+eventDecoder : Decoder Event
+eventDecoder =
+    Decode.field "type" Decode.string
+        |> Decode.andThen
+            (\kind ->
+                case kind of
+                    "knight_moved" ->
+                        Decode.map2 KnightMoved
+                            (Decode.field "from" positionDecoder)
+                            (Decode.field "to" positionDecoder)
+
+                    "knight_waited" ->
+                        Decode.succeed KnightWaited
+
+                    "wall_moved" ->
+                        Decode.map2 WallMoved
+                            (Decode.field "from" positionDecoder)
+                            (Decode.field "to" positionDecoder)
+
+                    "wall_bounced" ->
+                        Decode.map2 WallBounced
+                            (Decode.field "at" positionDecoder)
+                            (Decode.field "direction" directionDecoder)
+
+                    "arrow_fired" ->
+                        Decode.map2 ArrowFired
+                            (Decode.field "from" positionDecoder)
+                            (Decode.field "path" (Decode.list positionDecoder))
+
+                    "archer_pushed" ->
+                        Decode.map2 ArcherPushed
+                            (Decode.field "from" positionDecoder)
+                            (Decode.field "to" positionDecoder)
+
+                    "archer_removed" ->
+                        Decode.map ArcherRemoved (Decode.field "at" positionDecoder)
+
+                    "decree_rewritten" ->
+                        Decode.map DecreeRewritten (Decode.field "decree" decreeDecoder)
+
+                    "game_won" ->
+                        Decode.succeed GameWon
+
+                    "game_lost" ->
+                        Decode.map GameLost (Decode.field "reason" lossReasonDecoder)
+
+                    _ ->
+                        Decode.fail ("tipo de evento desconhecido: " ++ kind)
+            )
+
+
+directionDecoder : Decoder Direction
+directionDecoder =
+    enumDecoder "direção"
+        [ ( "up", Up ), ( "down", Down ), ( "left", Left ), ( "right", Right ) ]
+
+
+wallEffectDecoder : Decoder WallEffect
+wallEffectDecoder =
+    enumDecoder "efeito de muralha" [ ( "block", Block ), ( "reflect", Reflect ) ]
+
+
+pushRangeDecoder : Decoder PushRange
+pushRangeDecoder =
+    enumDecoder "alcance de empurrão" [ ( "single", Single ), ( "double", Double ) ]
+
+
+statusDecoder : Decoder Status
+statusDecoder =
+    enumDecoder "status" [ ( "playing", Playing ), ( "won", Won ), ( "lost", Lost ) ]
+
+
+lossReasonDecoder : Decoder LossReason
+lossReasonDecoder =
+    enumDecoder "motivo de derrota" [ ( "threatened", Threatened ), ( "turn_limit", TurnLimit ) ]
+
+
+{-| Lê uma string e a troca pelo valor correspondente da tabela. Texto fora da
+tabela faz o decoder falhar; não existe valor padrão.
+-}
+enumDecoder : String -> List ( String, a ) -> Decoder a
+enumDecoder name table =
+    Decode.string
+        |> Decode.andThen
+            (\text ->
+                case List.filter (\( key, _ ) -> key == text) table of
+                    ( _, value ) :: _ ->
+                        Decode.succeed value
+
+                    [] ->
+                        Decode.fail ("valor desconhecido para " ++ name ++ ": " ++ text)
+            )
+
+
+
+-- ENCODERS
+--
+-- O caminho inverso: valores Elm viram JSON no formato que `state_dict/2` e
+-- `action_dict/2` aceitam. O servidor não guarda sessão, então o estado
+-- completo é reenviado a cada requisição.
+
+
+encodeGameState : GameState -> Encode.Value
+encodeGameState state =
+    Encode.object
+        [ ( "knight", encodePosition state.knight )
+        , ( "exit", encodePosition state.exit )
+        , ( "walls", Encode.list (\w -> encodePiece w.position w.direction) state.walls )
+        , ( "archers", Encode.list (\a -> encodePiece a.position a.direction) state.archers )
+        , ( "decrees"
+          , Encode.object
+                [ ( "wall", Encode.string (wallEffectToString state.decrees.wall) )
+                , ( "push", Encode.string (pushRangeToString state.decrees.push) )
+                ]
+          )
+        , ( "turn", Encode.int state.turn )
+        , ( "limit", Encode.int state.limit )
+        , ( "status", Encode.string (statusToString state.status) )
+        ]
+
+
+encodeAction : Action -> Encode.Value
+encodeAction action =
+    case action of
+        Step direction ->
+            Encode.object
+                [ ( "type", Encode.string "step" )
+                , ( "direction", Encode.string (directionToString direction) )
+                ]
+
+        Wait ->
+            Encode.object [ ( "type", Encode.string "wait" ) ]
+
+        Push direction ->
+            Encode.object
+                [ ( "type", Encode.string "push" )
+                , ( "direction", Encode.string (directionToString direction) )
+                ]
+
+        Rewrite decree ->
+            Encode.object
+                [ ( "type", Encode.string "rewrite" )
+                , ( "decree", encodeDecree decree )
+                ]
+
+
+encodeDecree : Decree -> Encode.Value
+encodeDecree decree =
+    case decree of
+        WallDecree effect ->
+            Encode.object
+                [ ( "type", Encode.string "wall" )
+                , ( "effect", Encode.string (wallEffectToString effect) )
+                ]
+
+        PushDecree range ->
+            Encode.object
+                [ ( "type", Encode.string "push" )
+                , ( "effect", Encode.string (pushRangeToString range) )
+                ]
+
+
+encodePosition : Position -> Encode.Value
+encodePosition pos =
+    Encode.object
+        [ ( "row", Encode.int (Castle.row pos) )
+        , ( "col", Encode.int (Castle.col pos) )
+        ]
+
+
+{-| Muralhas e arqueiros têm a mesma forma: posição e direção no mesmo objeto.
+-}
+encodePiece : Position -> Direction -> Encode.Value
+encodePiece pos direction =
+    Encode.object
+        [ ( "row", Encode.int (Castle.row pos) )
+        , ( "col", Encode.int (Castle.col pos) )
+        , ( "direction", Encode.string (directionToString direction) )
+        ]
+
+
+directionToString : Direction -> String
+directionToString direction =
+    case direction of
+        Up ->
+            "up"
+
+        Down ->
+            "down"
+
+        Left ->
+            "left"
+
+        Right ->
+            "right"
+
+
+wallEffectToString : WallEffect -> String
+wallEffectToString effect =
+    case effect of
+        Block ->
+            "block"
+
+        Reflect ->
+            "reflect"
+
+
+pushRangeToString : PushRange -> String
+pushRangeToString range =
+    case range of
+        Single ->
+            "single"
+
+        Double ->
+            "double"
+
+
+statusToString : Status -> String
+statusToString status =
+    case status of
+        Playing ->
+            "playing"
+
+        Won ->
+            "won"
+
+        Lost ->
+            "lost"
