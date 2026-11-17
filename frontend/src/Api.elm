@@ -322,9 +322,25 @@ gameStateDecoder =
         (Decode.field "walls" (Decode.list wallDecoder))
         (Decode.field "archers" (Decode.list archerDecoder))
         (Decode.field "decrees" decreesDecoder)
-        (Decode.field "turn" Decode.int)
-        (Decode.field "limit" Decode.int)
+        (Decode.field "turn" nonNegativeIntDecoder)
+        (Decode.field "limit" nonNegativeIntDecoder)
         (Decode.field "status" statusDecoder)
+
+
+{-| Turno e limite: inteiros a partir de 0, a mesma regra de `state_dict/2`
+no Prolog.
+-}
+nonNegativeIntDecoder : Decoder Int
+nonNegativeIntDecoder =
+    Decode.int
+        |> Decode.andThen
+            (\n ->
+                if n >= 0 then
+                    Decode.succeed n
+
+                else
+                    Decode.fail ("inteiro negativo: " ++ String.fromInt n)
+            )
 
 
 {-| Lê `{"row": 5, "col": 1}`. Passa por `Castle.position`, que recusa casas

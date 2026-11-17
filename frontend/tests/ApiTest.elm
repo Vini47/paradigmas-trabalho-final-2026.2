@@ -648,6 +648,16 @@ failureTests =
                 decode Api.gameStateDecoder
                     """{"knight":{"row":6,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":8,"status":"playing"}"""
                     |> expectErrContaining "fora do tabuleiro"
+        , test "turno negativo" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"knight":{"row":0,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":-1,"limit":8,"status":"playing"}"""
+                    |> expectErrContaining "negativo"
+        , test "limite negativo" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    """{"knight":{"row":0,"col":0},"exit":{"row":5,"col":5},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":-1,"status":"playing"}"""
+                    |> expectErrContaining "negativo"
         , test "status desconhecido" <|
             \_ ->
                 decode Api.gameStateDecoder
