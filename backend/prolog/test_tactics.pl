@@ -140,3 +140,48 @@ test(safe_cell_has_no_event, fail) :-
     arrow_event(State, 1-1, _).
 
 :- end_tests(arrow_event).
+
+:- begin_tests(rewrite).
+
+test(changes_only_that_decree) :-
+    board([], [], State0),
+    apply_rewrite(wall-reflect, State0, State, Events),
+    state_decrees(State, [wall-reflect, push-single]),
+    Events == [decree_rewritten(wall-reflect)].
+
+test(rewrites_the_push_range, true(Decrees == [wall-block, push-double])) :-
+    board([], [], State0),
+    apply_rewrite(push-double, State0, State, _),
+    state_decrees(State, Decrees).
+
+test(same_decree_is_rejected, fail) :-
+    board([], [], State),
+    apply_rewrite(wall-block, State, _, _).
+
+test(can_rewrite_back, true(Decrees == [wall-block, push-single])) :-
+    board([], [], State0),
+    apply_rewrite(wall-reflect, State0, State1, _),
+    apply_rewrite(wall-block, State1, State, _),
+    state_decrees(State, Decrees).
+
+%   Reescrever muda a trajetória das flechas.
+test(rewriting_changes_the_threats) :-
+    board([wall(0-3, down)], [archer(0-0, right)], State0),
+    threatened_cells(State0, Before),
+    Before == [0-1, 0-2],
+    apply_rewrite(wall-reflect, State0, State, _),
+    threatened_cells(State, After),
+    After == [0-1, 0-2, 1-2, 2-2, 3-2, 4-2, 5-2].
+
+%   Reescrever gasta o turno: as muralhas andam depois.
+test(rewriting_spends_the_turn) :-
+    new_state(5-5, 5-0, [wall(2-2, right)], [], 20, State0),
+    move(State0, rewrite(wall-reflect), State, Events),
+    Events == [decree_rewritten(wall-reflect), wall_moved(2-2, 2-3)],
+    state_turn(State, 1).
+
+test(unknown_decree_is_rejected, fail) :-
+    board([], [], State),
+    move(State, rewrite(wall-explode), _).
+
+:- end_tests(rewrite).

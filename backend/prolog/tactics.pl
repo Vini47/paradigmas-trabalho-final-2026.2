@@ -139,7 +139,7 @@ path_until([Cell | Cells], Pos, [Cell | Path]) :-
     path_until(Cells, Pos, Path).
 
 /* =========================================================================
-   2. EMPURRÃO E DECRETOS (provisórios até os próximos commits)
+   2. EMPURRÃO E DECRETOS
    ========================================================================= */
 
 %!  apply_push(+Dir, +State0, -State, -Events) is semidet.
@@ -147,5 +147,18 @@ apply_push(_Dir, _State0, _State, _Events) :-
     fail.
 
 %!  apply_rewrite(+Decree, +State0, -State, -Events) is semidet.
-apply_rewrite(_Decree, _State0, _State, _Events) :-
-    fail.
+%
+%   Decree é Tipo-Efeito (wall-reflect, push-double...). Falha se esse
+%   efeito já está em vigor ou se o tipo não existe no estado. A ordem da
+%   lista de decretos é preservada, porque faz parte da forma canônica
+%   do estado.
+apply_rewrite(Type-Effect, State0, State, [decree_rewritten(Type-Effect)]) :-
+    state_decrees(State0, Decrees0),
+    memberchk(Type-Current, Decrees0),
+    Current \== Effect,
+    replace_decree(Decrees0, Type, Effect, Decrees),
+    set_decrees(State0, Decrees, State).
+
+replace_decree([Type-_ | Rest], Type, Effect, [Type-Effect | Rest]) :- !.
+replace_decree([Other | Rest0], Type, Effect, [Other | Rest]) :-
+    replace_decree(Rest0, Type, Effect, Rest).
