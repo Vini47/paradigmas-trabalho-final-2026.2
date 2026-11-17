@@ -8,6 +8,7 @@ module Api exposing
     , encodeGameState
     , errorToString
     , eventDecoder
+    , fromResponse
     , gameDecoder
     , gameStateDecoder
     , hint
@@ -174,7 +175,8 @@ move state action toMsg =
 
 
 {-| O timeout (15 s) fica acima do teto de 10 s da busca no Prolog, para que o
-normal seja receber o 422 com a mensagem "a busca demorou demais".
+normal seja receber o 422 com a mensagem "A busca demorou demais." (o teto fica em
+`default_search_seconds/1`, no `backend/prolog/api.pl`).
 -}
 solve : GameState -> (Result Error (List Action) -> msg) -> Cmd msg
 solve state toMsg =
@@ -226,26 +228,33 @@ respostas de erro, mas o nosso backend explica a recusa em `{"detail": "..."}`.
 -}
 expectApi : (Result Error a -> msg) -> Decoder a -> Http.Expect msg
 expectApi toMsg decoder =
-    Http.expectStringResponse toMsg <|
-        \response ->
-            case response of
-                Http.GoodStatus_ _ body ->
-                    Decode.decodeString decoder body
-                        |> Result.mapError (\err -> BadBody (Decode.errorToString err))
+    Http.expectStringResponse toMsg (fromResponse decoder)
 
-                Http.BadStatus_ metadata body ->
-                    Err (badStatus metadata.statusCode body)
 
-                Http.BadUrl_ _ ->
-                    -- As URLs são constantes deste módulo; chegar aqui é, na
-                    -- prática, a requisição não ter saído do navegador.
-                    Err NetworkError
+{-| Traduz uma resposta HTTP crua no nosso `Result Error a`. É uma função PURA
+(não executa nada), e por isso os testes conseguem chamá-la com respostas
+montadas à mão, sem servidor.
+-}
+fromResponse : Decoder a -> Http.Response String -> Result Error a
+fromResponse decoder response =
+    case response of
+        Http.GoodStatus_ _ body ->
+            Decode.decodeString decoder body
+                |> Result.mapError (\err -> BadBody (Decode.errorToString err))
 
-                Http.Timeout_ ->
-                    Err Timeout
+        Http.BadStatus_ metadata body ->
+            Err (badStatus metadata.statusCode body)
 
-                Http.NetworkError_ ->
-                    Err NetworkError
+        Http.BadUrl_ _ ->
+            -- As URLs são constantes deste módulo; chegar aqui é, na
+            -- prática, a requisição não ter saído do navegador.
+            Err NetworkError
+
+        Http.Timeout_ ->
+            Err Timeout
+
+        Http.NetworkError_ ->
+            Err NetworkError
 
 
 {-| Só um 422 cujo corpo tenha `detail` em texto é uma recusa explicada; o resto

@@ -87,3 +87,23 @@ def test_hint_shape():
     assert set(body) == {"action", "reason"}
     assert body["action"] == {"type": "step", "direction": "right"}
     assert isinstance(body["reason"], str) and body["reason"]
+
+
+def test_messages_cover_every_api_error():
+    """Cada átomo de erro de api.pl tem mensagem própria em MESSAGES.
+
+    Um átomo novo ou renomeado no Prolog cairia na mensagem genérica
+    "Pedido recusado.", e o jogador perderia a explicação.
+    """
+    from app.main import MESSAGES
+
+    api_errors = {
+        "invalid_state",
+        "invalid_action",
+        "illegal_move",
+        "game_over",
+        "unsolvable",
+        "search_timeout",
+    }
+    assert set(MESSAGES) == api_errors
+    assert all(text.endswith(".") for text in MESSAGES.values())

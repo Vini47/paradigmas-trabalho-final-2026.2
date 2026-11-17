@@ -23,8 +23,10 @@ import Castle
         , Status(..)
         , WallEffect(..)
         )
+import Dict
 import Expect
 import Fixtures
+import Http
 import Json.Decode as Decode exposing (Decoder)
 import Json.Encode as Encode
 import Test exposing (Test, describe, test)
@@ -91,6 +93,137 @@ suite =
         , eventTests
         , failureTests
         , errorTextTests
+        , encoderAgainstPrologTests
+        , responseTests
+        ]
+
+
+
+-- O ENCODER CONTRA O JSON REAL DO PROLOG
+--
+-- `decode (encode x) == Ok x` só prova que encoder e decoder concordam entre
+-- si. Aqui o estado que o Prolog escreveu (nas fixtures) é decodificado e
+-- reescrito pelo nosso encoder; o resultado tem de ser o MESMO JSON, a menos da
+-- ordem das chaves. Assim um campo renomeado no encoder é pego aqui.
+
+
+{-| Reescreve qualquer JSON numa forma canônica (chaves de objeto em ordem
+alfabética, sem espaços), para comparar dois JSON sem depender da ordem.
+-}
+canonical : Decoder String
+canonical =
+    Decode.oneOf
+        [ Decode.null "null"
+        , Decode.map
+            (\b ->
+                if b then
+                    "true"
+
+                else
+                    "false"
+            )
+            Decode.bool
+        , Decode.map String.fromInt Decode.int
+        , Decode.map (Encode.encode 0 << Encode.string) Decode.string
+        , Decode.map (\items -> "[" ++ String.join "," items ++ "]")
+            (Decode.list (Decode.lazy (\_ -> canonical)))
+        , Decode.map
+            (\pairs ->
+                "{"
+                    ++ String.join ","
+                        (List.map (\( key, value ) -> Encode.encode 0 (Encode.string key) ++ ":" ++ value)
+                            (List.sortBy Tuple.first pairs)
+                        )
+                    ++ "}"
+            )
+            (Decode.keyValuePairs (Decode.lazy (\_ -> canonical)))
+        ]
+
+
+{-| Lê `game.state` de uma fixture duas vezes: cru (como o Prolog escreveu) e
+passando por `gameStateDecoder` e `encodeGameState`.
+-}
+reencodedState : List String -> String -> Expect.Expectation
+reencodedState path json =
+    let
+        raw =
+            Decode.decodeString (Decode.at path canonical) json
+
+        reencoded =
+            Decode.decodeString (Decode.at path Api.gameStateDecoder) json
+                |> Result.map (Api.encodeGameState >> Encode.encode 0)
+                |> Result.andThen (Decode.decodeString canonical)
+    in
+    case ( raw, reencoded ) of
+        ( Ok expected, Ok actual ) ->
+            Expect.equal expected actual
+
+        _ ->
+            Expect.fail "não consegui ler o state da fixture"
+
+
+encoderAgainstPrologTests : Test
+encoderAgainstPrologTests =
+    describe "encodeGameState reproduz o JSON do Prolog"
+        [ test "estado inicial do puzzle 1 (puzzleEntryJson)" <|
+            \_ -> reencodedState [ "game", "state" ] Fixtures.puzzleEntryJson
+        , test "estado depois de andar (moveResultJson)" <|
+            \_ -> reencodedState [ "game", "state" ] Fixtures.moveResultJson
+        ]
+
+
+
+-- RESPOSTAS HTTP -> Result Error a
+
+
+metadata : Int -> Http.Metadata
+metadata status =
+    { url = "/api/move", statusCode = status, statusText = "", headers = Dict.empty }
+
+
+responseTests : Test
+responseTests =
+    let
+        decodeId =
+            Decode.field "id" Decode.int
+    in
+    describe "fromResponse"
+        [ test "422 com detail em texto vira Rejected" <|
+            \_ ->
+                Api.fromResponse decodeId (Http.BadStatus_ (metadata 422) "{\"detail\": \"A partida já terminou.\"}")
+                    |> Expect.equal (Err (Api.Rejected "A partida já terminou."))
+        , test "422 com detail em lista (validação do FastAPI) vira ServerError" <|
+            \_ ->
+                Api.fromResponse decodeId (Http.BadStatus_ (metadata 422) "{\"detail\": [{\"msg\": \"x\"}]}")
+                    |> Expect.equal (Err (Api.ServerError 422))
+        , test "502 com corpo vazio (proxy do Vite, backend parado) vira ServerError" <|
+            \_ ->
+                Api.fromResponse decodeId (Http.BadStatus_ (metadata 502) "")
+                    |> Expect.equal (Err (Api.ServerError 502))
+        , test "500 mesmo com detail em texto vira ServerError" <|
+            \_ ->
+                Api.fromResponse decodeId (Http.BadStatus_ (metadata 500) "{\"detail\": \"boom\"}")
+                    |> Expect.equal (Err (Api.ServerError 500))
+        , test "200 que não decodifica vira BadBody" <|
+            \_ ->
+                case Api.fromResponse decodeId (Http.GoodStatus_ (metadata 200) "{\"nope\": 1}") of
+                    Err (Api.BadBody _) ->
+                        Expect.pass
+
+                    other ->
+                        Expect.fail ("esperava BadBody, veio " ++ Debug.toString other)
+        , test "200 válido vira Ok" <|
+            \_ ->
+                Api.fromResponse decodeId (Http.GoodStatus_ (metadata 200) "{\"id\": 1}")
+                    |> Expect.equal (Ok 1)
+        , test "Timeout_ vira Timeout" <|
+            \_ ->
+                Api.fromResponse decodeId Http.Timeout_
+                    |> Expect.equal (Err Api.Timeout)
+        , test "NetworkError_ vira NetworkError" <|
+            \_ ->
+                Api.fromResponse decodeId Http.NetworkError_
+                    |> Expect.equal (Err Api.NetworkError)
         ]
 
 

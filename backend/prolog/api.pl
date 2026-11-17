@@ -56,7 +56,10 @@
 :- use_module(solver).
 :- use_module(hint).
 
-%   Tempo máximo (em segundos) de uma busca de solve/hint.
+%   Tempo máximo (em segundos) de uma busca de solve/hint. Tem de ficar
+%   ABAIXO do timeout de 15 s que frontend/src/Api.elm usa em solve/hint:
+%   assim o normal é o Elm receber o 422 search_timeout com mensagem, e não
+%   desistir antes por conta própria.
 default_search_seconds(10).
 
 /* =========================================================================

@@ -162,6 +162,15 @@ suite =
                             , "Decretar: muralhas refletem flechas"
                             , "Decretar: empurrão de 2 casas"
                             ]
+            , test "decreesLabel descreve os dois decretos em vigor" <|
+                \_ ->
+                    [ Castle.decreesLabel { wall = Block, push = Single }
+                    , Castle.decreesLabel { wall = Reflect, push = Double }
+                    ]
+                        |> Expect.equal
+                            [ "muralhas bloqueiam flechas; empurrão de 1 casa"
+                            , "muralhas refletem flechas; empurrão de 2 casas"
+                            ]
             , test "lossReasonLabel" <|
                 \_ ->
                     List.map Castle.lossReasonLabel [ Threatened, TurnLimit ]

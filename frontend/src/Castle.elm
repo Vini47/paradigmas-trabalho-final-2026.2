@@ -17,6 +17,8 @@ module Castle exposing
     , actionLabel
     , allPositions
     , col
+    , decreeLabel
+    , decreesLabel
     , directionLabel
     , eventLabel
     , isLegal
@@ -340,6 +342,13 @@ decreeLabel decree =
 
         PushDecree Double ->
             "empurrão de 2 casas"
+
+
+{-| Os decretos em vigor, para o painel da partida.
+-}
+decreesLabel : Decrees -> String
+decreesLabel decrees =
+    decreeLabel (WallDecree decrees.wall) ++ "; " ++ decreeLabel (PushDecree decrees.push)
 
 
 lossReasonLabel : LossReason -> String

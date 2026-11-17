@@ -31,13 +31,15 @@ class MoveRequest(BaseModel):
 
 
 # Código de erro da fachada (api.pl) -> mensagem que o Elm mostra na tela.
+# As chaves têm de ser exatamente os átomos de erro de api.pl; o teste
+# test_messages_cover_every_api_error confere isso.
 MESSAGES = {
     "invalid_state": "O estado enviado é inválido.",
     "invalid_action": "A ação enviada é inválida.",
     "illegal_move": "Essa jogada não é permitida neste estado.",
     "game_over": "A partida já terminou.",
     "unsolvable": "Não há solução a partir deste estado.",
-    "search_timeout": "A busca demorou demais",
+    "search_timeout": "A busca demorou demais.",
 }
 
 
