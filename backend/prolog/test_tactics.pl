@@ -262,3 +262,34 @@ test(push_can_remove_the_threat) :-
     state_status(State, playing).
 
 :- end_tests(push).
+
+:- begin_tests(integration).
+
+test(loss_reports_the_arrow,
+     true(Events == [ knight_moved(1-4, 0-4),
+                      arrow_fired(0-0, [0-1, 0-2, 0-3, 0-4]),
+                      game_lost(threatened) ])) :-
+    new_state(1-4, 5-0, [], [archer(0-0, right)], 20, State),
+    move(State, step(up), _, Events).
+
+%   A muralha bate na borda e fica no lugar, refletindo a flecha para o
+%   outro arqueiro, que é eliminado no mesmo turno.
+test(crossfire_happens_in_the_turn,
+     true((Events == [ knight_waited,
+                       wall_bounced(0-3, down),
+                       archer_removed(3-2) ],
+           Archers == [archer(0-0, right)]))) :-
+    board([wall(0-3, up)], [archer(0-0, right), archer(3-2, left)], State0),
+    reflecting(State0, State1),
+    move(State1, wait, State, Events),
+    state_archers(State, Archers).
+
+test(all_tactical_actions_are_enumerated) :-
+    new_state(3-3, 0-5, [], [archer(3-4, down)], 20, State),
+    findall(Action, move(State, Action, _), Actions),
+    sort(Actions, Sorted),
+    sort([ wait, step(up), step(down), step(left), push(right),
+           rewrite(wall-reflect), rewrite(push-double) ], Expected),
+    Sorted == Expected.
+
+:- end_tests(integration).
