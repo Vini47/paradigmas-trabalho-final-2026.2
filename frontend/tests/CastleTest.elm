@@ -191,5 +191,9 @@ suite =
                         |> List.map Castle.eventLabel
                         |> List.filter String.isEmpty
                         |> Expect.equal []
+            , test "ArcherRemoved diz que o arqueiro foi eliminado" <|
+                \_ ->
+                    Castle.eventLabel (ArcherRemoved (at 2 2))
+                        |> Expect.equal "O arqueiro em (linha 3, coluna 3) foi eliminado"
             ]
         ]

@@ -101,14 +101,12 @@ def test_messages_cover_every_api_error():
     """
     from app.main import MESSAGES
 
-    api_errors = {
-        "invalid_state",
-        "invalid_action",
-        "illegal_move",
-        "game_over",
-        "unsolvable",
-        "search_timeout",
-    }
+    # Os códigos vêm da seção "ERROS" do cabeçalho de api.pl (uma linha por
+    # código, recuada, começando pelo átomo), não de uma lista digitada aqui.
+    source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text()
+    section = source.split("ERROS", 1)[1].split("FORMA DA RESPOSTA", 1)[0]
+    api_errors = set(re.findall(r"^\s{8}([a-z_]+)\s", section, re.MULTILINE))
+    assert len(api_errors) == 6, api_errors
     assert set(MESSAGES) == api_errors
     assert all(text.endswith(".") for text in MESSAGES.values())
 
@@ -124,11 +122,41 @@ def test_elm_fixtures_match_api():
     blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(), re.DOTALL)
     fixtures = {name: json.loads(text) for name, text in blocks}
     # Conferir os nomes evita que um erro na regex passe sem comparar nada.
+    move_pairs = {"pushMoveJson", "waitLossJson", "rewriteMoveJson", "winMoveJson"}
     assert set(fixtures) == {
         "puzzleEntryJson",
         "moveResultJson",
         "solutionJson",
         "hintJson",
+    } | move_pairs
+
+    # Jogadas com arqueiros, ameaças e todos os tipos de evento: a fixture
+    # traz a requisição, e a resposta gravada tem de ser a da API agora.
+    for name in sorted(move_pairs):
+        pair = fixtures[name]
+        response = client.post("/api/move", json=pair["request"])
+        assert response.status_code == 200, name
+        assert response.json() == pair["response"], name
+    event_types = {
+        event["type"]
+        for name in move_pairs | {"moveResultJson"}
+        for event in (
+            fixtures[name]["response"]["events"]
+            if "response" in fixtures[name]
+            else fixtures[name]["events"]
+        )
+    }
+    assert event_types == {
+        "knight_moved",
+        "knight_waited",
+        "wall_moved",
+        "wall_bounced",
+        "arrow_fired",
+        "archer_pushed",
+        "archer_removed",
+        "decree_rewritten",
+        "game_won",
+        "game_lost",
     }
 
     puzzles = client.get("/api/puzzles").json()
@@ -195,3 +223,20 @@ def test_archer_threats_and_loss():
     assert arrow["from"] == {"row": 0, "col": 0}
     assert arrow["path"] == column_0
     assert hit["events"][2]["reason"] == "threatened"
+
+
+def test_elm_timeout_exceeds_prolog_search_limit():
+    """O timeout do Elm em solve/hint fica acima do teto da busca no Prolog.
+
+    Se ficasse abaixo, o Elm desistiria antes e mostraria um Timeout genérico
+    em vez da mensagem "A busca demorou demais." vinda do servidor.
+    """
+    root = Path(__file__).parents[2]
+    api_pl = (root / "backend" / "prolog" / "api.pl").read_text()
+    api_elm = (root / "frontend" / "src" / "Api.elm").read_text()
+    prolog_seconds = int(re.search(r"^default_search_seconds\((\d+)\)\.", api_pl, re.MULTILINE)[1])
+    for route in ("solve", "hint"):
+        # O primeiro `timeout = N` depois de `route state toMsg =` é o dela.
+        match = re.search(rf"^{route} state toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
+        assert match, f"timeout de {route} não encontrado em Api.elm"
+        assert int(match[1]) > prolog_seconds * 1000, route

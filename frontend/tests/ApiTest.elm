@@ -94,6 +94,7 @@ suite =
         , failureTests
         , errorTextTests
         , encoderAgainstPrologTests
+        , movePairTests
         , responseTests
         ]
 
@@ -169,7 +170,159 @@ encoderAgainstPrologTests =
             \_ -> reencodedState [ "game", "state" ] Fixtures.puzzleEntryJson
         , test "estado depois de andar (moveResultJson)" <|
             \_ -> reencodedState [ "game", "state" ] Fixtures.moveResultJson
+        , describe "estados com arqueiros e decretos (jogadas gravadas)"
+            (List.concatMap
+                (\( name, json ) ->
+                    [ test (name ++ ": state da requisição") <|
+                        \_ -> reencodedState [ "request", "state" ] json
+                    , test (name ++ ": state da resposta") <|
+                        \_ -> reencodedState [ "response", "game", "state" ] json
+                    ]
+                )
+                movePairs
+            )
         ]
+
+
+{-| As jogadas gravadas com requisição e resposta (`{"request", "response"}`).
+-}
+movePairs : List ( String, String )
+movePairs =
+    [ ( "pushMoveJson", Fixtures.pushMoveJson )
+    , ( "waitLossJson", Fixtures.waitLossJson )
+    , ( "rewriteMoveJson", Fixtures.rewriteMoveJson )
+    , ( "winMoveJson", Fixtures.winMoveJson )
+    ]
+
+
+{-| Decodifica a resposta de uma jogada gravada.
+-}
+decodeMovePair : String -> Result Decode.Error Api.MoveResult
+decodeMovePair =
+    Decode.decodeString (Decode.field "response" Api.moveResultDecoder)
+
+
+{-| A ação da requisição gravada, lida pelo nosso decoder e escrita de volta
+pelo nosso encoder, tem de ser o mesmo JSON que o Prolog aceitou.
+-}
+reencodedAction : String -> Expect.Expectation
+reencodedAction json =
+    let
+        path =
+            [ "request", "action" ]
+
+        raw =
+            Decode.decodeString (Decode.at path canonical) json
+
+        reencoded =
+            Decode.decodeString (Decode.at path Api.actionDecoder) json
+                |> Result.map (Api.encodeAction >> Encode.encode 0)
+                |> Result.andThen (Decode.decodeString canonical)
+    in
+    case ( raw, reencoded ) of
+        ( Ok expected, Ok actual ) ->
+            Expect.equal expected actual
+
+        _ ->
+            Expect.fail "não consegui ler a ação da fixture"
+
+
+movePairTests : Test
+movePairTests =
+    describe "jogadas reais com arqueiros e todos os eventos"
+        [ test "pushMoveJson: arqueiro empurrado, esmagado e muralha ricocheteando" <|
+            \_ ->
+                case decodeMovePair Fixtures.pushMoveJson of
+                    Ok result ->
+                        Expect.all
+                            [ \r -> List.take 2 r.events |> List.map eventKind |> Expect.equal [ "archer_pushed", "archer_removed" ]
+                            , \r -> List.any (\e -> eventKind e == "wall_bounced") r.events |> Expect.equal True
+                            , \r -> Expect.equal False (List.isEmpty r.game.threats)
+                            , \r -> Expect.equal 1 (List.length r.game.state.archers)
+                            ]
+                            result
+
+                    Err err ->
+                        Expect.fail (Decode.errorToString err)
+        , test "waitLossJson: flecha refletida e derrota por ameaça" <|
+            \_ ->
+                case decodeMovePair Fixtures.waitLossJson of
+                    Ok result ->
+                        Expect.all
+                            [ \r -> r.game.state.status |> Expect.equal Lost
+                            , \r -> r.game.actions |> Expect.equal []
+                            , \r -> List.reverse r.events |> List.head |> Expect.equal (Just (GameLost Threatened))
+                            , \r -> List.any (\e -> eventKind e == "arrow_fired") r.events |> Expect.equal True
+                            , \r -> r.game.state.decrees.wall |> Expect.equal Reflect
+                            ]
+                            result
+
+                    Err err ->
+                        Expect.fail (Decode.errorToString err)
+        , test "rewriteMoveJson: decreto reescrito e empurrão entre as jogadas" <|
+            \_ ->
+                case decodeMovePair Fixtures.rewriteMoveJson of
+                    Ok result ->
+                        Expect.all
+                            [ \r -> List.head r.events |> Expect.equal (Just (DecreeRewritten (WallDecree Reflect)))
+                            , \r -> List.member (Push Right) r.game.actions |> Expect.equal True
+                            , \r -> Expect.equal False (List.isEmpty r.game.threats)
+                            ]
+                            result
+
+                    Err err ->
+                        Expect.fail (Decode.errorToString err)
+        , test "winMoveJson: vitória" <|
+            \_ ->
+                case decodeMovePair Fixtures.winMoveJson of
+                    Ok result ->
+                        Expect.all
+                            [ \r -> r.game.state.status |> Expect.equal Won
+                            , \r -> List.reverse r.events |> List.head |> Expect.equal (Just GameWon)
+                            ]
+                            result
+
+                    Err err ->
+                        Expect.fail (Decode.errorToString err)
+        , describe "a ação de cada requisição gravada volta igual pelo encoder"
+            (List.map (\( name, json ) -> test name (\_ -> reencodedAction json)) movePairs)
+        ]
+
+
+{-| Nome do evento no contrato, para comparar listas sem montar posições.
+-}
+eventKind : Event -> String
+eventKind event =
+    case event of
+        KnightMoved _ _ ->
+            "knight_moved"
+
+        KnightWaited ->
+            "knight_waited"
+
+        WallMoved _ _ ->
+            "wall_moved"
+
+        WallBounced _ _ ->
+            "wall_bounced"
+
+        ArrowFired _ _ ->
+            "arrow_fired"
+
+        ArcherPushed _ _ ->
+            "archer_pushed"
+
+        ArcherRemoved _ ->
+            "archer_removed"
+
+        DecreeRewritten _ ->
+            "decree_rewritten"
+
+        GameWon ->
+            "game_won"
+
+        GameLost _ ->
+            "game_lost"
 
 
 

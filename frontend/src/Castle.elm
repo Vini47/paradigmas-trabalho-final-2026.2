@@ -383,7 +383,9 @@ eventLabel event =
             "Um arqueiro foi empurrado de " ++ positionLabel from ++ " para " ++ positionLabel to
 
         ArcherRemoved pos ->
-            "O arqueiro em " ++ positionLabel pos ++ " saiu do tabuleiro"
+            -- No Prolog, archer_removed é eliminação: esmagado por um empurrão
+            -- ou atingido por uma flecha refletida. Ele nunca sai do tabuleiro.
+            "O arqueiro em " ++ positionLabel pos ++ " foi eliminado"
 
         DecreeRewritten decree ->
             "Decreto reescrito: " ++ decreeLabel decree
