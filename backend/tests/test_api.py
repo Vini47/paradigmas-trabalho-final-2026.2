@@ -11,6 +11,10 @@ conferimos só a "cola": rotas, formato do JSON e códigos de status. Nada é
 simulado: cada teste passa pelo janus e pelo Prolog de verdade.
 """
 
+import json
+import re
+from pathlib import Path
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -107,3 +111,40 @@ def test_messages_cover_every_api_error():
     }
     assert set(MESSAGES) == api_errors
     assert all(text.endswith(".") for text in MESSAGES.values())
+
+
+def test_elm_fixtures_match_api():
+    """As respostas gravadas em frontend/tests/Fixtures.elm são as da API.
+
+    Os decoders de Api.elm são testados contra essas fixtures; este teste
+    garante que elas não envelheceram em relação ao Prolog de verdade.
+    O Prolog é a autoridade: se algo divergir, corrija o Fixtures.elm.
+    """
+    source = Path(__file__).parents[2] / "frontend" / "tests" / "Fixtures.elm"
+    blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(), re.DOTALL)
+    fixtures = {name: json.loads(text) for name, text in blocks}
+    # Conferir os nomes evita que um erro na regex passe sem comparar nada.
+    assert set(fixtures) == {
+        "puzzleEntryJson",
+        "moveResultJson",
+        "solutionJson",
+        "hintJson",
+    }
+
+    puzzles = client.get("/api/puzzles").json()
+    entry = next(p for p in puzzles if p["id"] == 1)
+    assert fixtures["puzzleEntryJson"] == entry
+
+    state = entry["game"]["state"]
+    step_right = {"type": "step", "direction": "right"}
+    move = client.post("/api/move", json={"state": state, "action": step_right})
+    assert fixtures["moveResultJson"] == move.json()
+
+    solution = client.post("/api/solve", json={"state": state})
+    assert fixtures["solutionJson"] == solution.json()
+
+    # Na dica, só a ação e o formato são contrato; o texto da explicação
+    # pode mudar de redação sem quebrar o Elm.
+    hint = client.post("/api/hint", json={"state": state}).json()
+    assert fixtures["hintJson"]["action"] == hint["action"]
+    assert set(fixtures["hintJson"]) == set(hint)
