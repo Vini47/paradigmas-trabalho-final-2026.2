@@ -159,25 +159,51 @@ Esses percentuais são uma meta de distribuição, não uma medição automátic
 
 ## 3. Como as partes devem se comunicar
 
-Para evitar retrabalho, o grupo deve definir o contrato entre Prolog, Python e Elm antes de cada integrante implementar sua parte isoladamente.
+Este é o contrato que a API serve hoje. Quem manda nele é o Prolog: a conversão entre termos e JSON fica em `state_dict/2`, `action_dict/2` e `event_dict/2` (`backend/prolog/state.pl`), e as respostas são montadas em `backend/prolog/api.pl`. O Python só repassa o JSON, e o Elm o lê em `frontend/src/Api.elm`. Os exemplos abaixo saíram da API, com o puzzle 1; onde aparece `"..."`, o trecho foi encurtado.
 
 ### 3.1 Formato do estado
 
-O estado deve representar, no mínimo:
+Linhas e colunas vão de `0` a `5`, e a linha `0` fica no alto do tabuleiro.
 
-- posição do cavaleiro;
-- posição da saída;
-- posição, direção e comportamento de cada muralha;
-- posição, direção e situação de cada arqueiro;
-- decretos ativos;
-- número do turno e limite de turnos;
-- situação da partida: em andamento, vitória ou derrota.
+```json
+{
+  "knight": { "row": 5, "col": 0 },
+  "exit": { "row": 5, "col": 5 },
+  "walls": [{ "row": 5, "col": 3, "direction": "up" }],
+  "archers": [],
+  "decrees": { "wall": "block", "push": "single" },
+  "turn": 0,
+  "limit": 8,
+  "status": "playing"
+}
+```
 
-Escolham uma única convenção de coordenadas para o JSON. Recomenda-se usar linhas e colunas de `0` a `5` na API e fazer qualquer conversão necessária dentro da integração Prolog/Python.
+- `direction`: `up`, `down`, `left` ou `right`.
+- `decrees.wall`: `block` (muralhas bloqueiam flechas) ou `reflect` (refletem).
+- `decrees.push`: `single` (empurrão de 1 casa) ou `double` (de 2).
+- `status`: `playing`, `won` ou `lost`.
+- `turn` e `limit` são inteiros a partir de `0`.
+- Arqueiro eliminado sai da lista `archers`; não há campo de situação.
+
+Toda resposta que traz um estado o embrulha num `game`, junto com o que a tela precisa para desenhar o turno sem repetir regra:
+
+```json
+{
+  "state": { "...": "o estado acima" },
+  "threats": [],
+  "actions": [
+    { "type": "wait" },
+    { "type": "rewrite", "decree": { "type": "push", "effect": "double" } },
+    { "type": "rewrite", "decree": { "type": "wall", "effect": "reflect" } },
+    { "type": "step", "direction": "right" },
+    { "type": "step", "direction": "up" }
+  ]
+}
+```
+
+`threats` são as casas que alguma flecha atinge. `actions` são as jogadas que o Prolog aceita nesse estado; fica vazia quando a partida acabou.
 
 ### 3.2 Formato das ações
-
-O grupo deve padronizar os nomes e os dados das ações antes de criar os decoders. Uma proposta:
 
 ```json
 { "type": "step", "direction": "up" }
@@ -186,40 +212,49 @@ O grupo deve padronizar os nomes e os dados das ações antes de criar os decode
 { "type": "rewrite", "decree": { "type": "wall", "effect": "reflect" } }
 ```
 
-Os nomes acima são uma proposta de contrato, não uma exigência do professor. O importante é que Prolog, Python e Elm usem exatamente o mesmo significado.
+Em `rewrite`, o decreto é `wall` (com `block` ou `reflect`) ou `push` (com `single` ou `double`).
 
 ### 3.3 Resposta de uma jogada
 
-A resposta de uma jogada deve devolver o novo estado e uma lista ordenada de eventos. A interface usará os eventos para animar o turno.
-
-Exemplo ilustrativo:
+`POST /api/move` devolve o `game` depois da jogada e os eventos do turno, na ordem em que aconteceram. Hoje a tela mostra os eventos em ordem; eles serão usados nas animações do turno.
 
 ```json
 {
-  "state": { "...": "novo estado do jogo" },
+  "game": { "...": "o game depois da jogada, no formato acima" },
   "events": [
-    { "type": "knight_moved" },
-    { "type": "wall_moved" },
-    { "type": "arrow_fired" }
-  ],
-  "status": "playing"
+    { "type": "knight_moved", "from": { "row": 5, "col": 0 }, "to": { "row": 5, "col": 1 } },
+    { "type": "wall_moved", "from": { "row": 5, "col": 3 }, "to": { "row": 4, "col": 3 } }
+  ]
 }
 ```
 
-A lista real de eventos e seus campos deve ser definida em conjunto. Evitem que o Elm tenha que deduzir o que aconteceu comparando dois estados quando o Prolog já pode informar os eventos.
-
-### 3.4 Rotas sugeridas
-
-As rotas podem seguir este contrato inicial:
-
-| Rota | Responsabilidade |
+| Evento | Campos |
 |---|---|
-| `POST /api/move` | Receber estado e ação; devolver novo estado e eventos. |
-| `POST /api/solve` | Receber um puzzle e devolver uma sequência de ações que o resolve. |
-| `POST /api/hint` | Receber o estado atual e devolver a próxima ação sugerida e sua justificativa. |
-| `POST /api/generate` | Gerar ou selecionar um puzzle, somente se o gerador for implementado. |
+| `knight_moved` | `from`, `to` |
+| `knight_waited` | nenhum |
+| `wall_moved` | `from`, `to` |
+| `wall_bounced` | `at`, `direction` (a nova direção) |
+| `arrow_fired` | `from` (o arqueiro), `path` (as casas que a flecha percorre até o cavaleiro) |
+| `archer_pushed` | `from`, `to` |
+| `archer_removed` | `at` |
+| `decree_rewritten` | `decree` (`{type, effect}`) |
+| `game_won` | nenhum |
+| `game_lost` | `reason`: `threatened` ou `turn_limit` |
 
-A rota `/api/generate` é opcional no escopo inicial. O grupo pode carregar os cinco puzzles manuais sem geração automática.
+O `status` da partida fica em `game.state.status`.
+
+### 3.4 Rotas
+
+| Rota | Corpo | Resposta |
+|---|---|---|
+| `GET /api/puzzles` | nenhum | lista de `{id, game}`, um por puzzle de `puzzle/2` |
+| `POST /api/move` | `{state, action}` | `{game, events}` |
+| `POST /api/solve` | `{state}` | `{actions}`, o plano mais curto a partir desse estado |
+| `POST /api/hint` | `{state}` | `{action, reason}`, a próxima jogada e o motivo, em português |
+
+Toda recusa volta com status 422 e `{"detail": "<mensagem em português>"}`: estado ou ação malformados, jogada ilegal, partida já encerrada, puzzle sem solução ou busca que passou de 10 s. Por exemplo, andar para a esquerda no começo do puzzle 1 devolve `{"detail": "Essa jogada não é permitida neste estado."}`.
+
+`/api/generate` não existe, porque `generate/2` não foi implementado.
 
 ---
 

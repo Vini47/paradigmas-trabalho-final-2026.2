@@ -1,0 +1,78 @@
+"""Testes de integração: partidas inteiras jogadas pela API, como a tela joga.
+
+test_api.py confere cada rota. Aqui as rotas são usadas em sequência: a
+resposta de uma vira a entrada da próxima, turno a turno, sem conversão no
+meio. Nada é simulado: cada chamada passa pelo janus e pelo Prolog.
+"""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.main import app
+
+client = TestClient(app)
+
+
+def move(state: dict, action: dict) -> dict:
+    """Joga uma ação por /api/move e devolve o corpo da resposta."""
+    response = client.post("/api/move", json={"state": state, "action": action})
+    assert response.status_code == 200, response.json()
+    return response.json()
+
+
+# O shield_puzzle de test_hint.pl: o arqueiro em (5,5) atira para cima e
+# ameaça a saída, em (0,5). Andar direto para a saída perde; a dica precisa
+# levar em conta a flecha.
+GUARDED_EXIT = {
+    "knight": {"row": 0, "col": 4},
+    "exit": {"row": 0, "col": 5},
+    "walls": [{"row": 2, "col": 3, "direction": "right"}],
+    "archers": [{"row": 5, "col": 5, "direction": "up"}],
+    "decrees": {"wall": "block", "push": "single"},
+    "turn": 0,
+    "limit": 5,
+    "status": "playing",
+}
+
+
+def test_following_hints_wins_a_guarded_exit():
+    # A cada turno, pede a dica e joga a ação sugerida. O laço tem no máximo
+    # `limit` voltas: se a partida não acabar nesse prazo, o teste falha em
+    # vez de ficar preso.
+    state = GUARDED_EXIT
+    for _ in range(GUARDED_EXIT["limit"]):
+        hint = client.post("/api/hint", json={"state": state})
+        assert hint.status_code == 200, hint.json()
+        body = move(state, hint.json()["action"])
+        state = body["game"]["state"]
+        if state["status"] != "playing":
+            break
+    assert state["status"] == "won"
+    assert body["events"][-1] == {"type": "game_won"}
+
+
+def test_waiting_until_the_limit_loses_the_game():
+    # Puzzle 1 tem limite de 8 turnos. Esperar em todos eles perde a partida,
+    # e só o último turno traz o evento de derrota.
+    state = client.get("/api/puzzles").json()[0]["game"]["state"]
+    for turn in range(1, state["limit"] + 1):
+        body = move(state, {"type": "wait"})
+        state = body["game"]["state"]
+        assert state["turn"] == turn
+        if turn < state["limit"]:
+            assert state["status"] == "playing"
+            assert "game_lost" not in [event["type"] for event in body["events"]]
+    assert state["status"] == "lost"
+    assert body["events"][-1] == {"type": "game_lost", "reason": "turn_limit"}
+    assert body["game"]["actions"] == []
+
+
+@pytest.mark.parametrize("puzzle_id", [1, 2, 3])
+def test_every_offered_action_is_accepted(puzzle_id):
+    # A tela desenha um botão para cada ação de `game.actions`. Nenhum desses
+    # botões pode levar a um 422.
+    puzzles = client.get("/api/puzzles").json()
+    game = next(p["game"] for p in puzzles if p["id"] == puzzle_id)
+    assert game["actions"]
+    for action in game["actions"]:
+        move(game["state"], action)

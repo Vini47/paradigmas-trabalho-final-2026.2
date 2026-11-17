@@ -79,31 +79,67 @@
 
 ## 3. Como executar
 
-<!--
-  Teste estas instruções numa máquina "limpa" (ou peça a um colega de
-  outro grupo). Se o avaliador não conseguir rodar o sistema, o resto do
-  trabalho não pode ser verificado.
--->
-
 **Requisitos** (com as versões que o grupo usou):
 
-- SWI-Prolog [9.x]
-- Node.js [2x.x]
-- [uv / Python 3.x, se usar]
+- SWI-Prolog 9.2 ou mais novo, com o comando `swipl` no PATH (usamos 10.0.2)
+- Node.js 20.19 ou mais novo na série 20, ou 22.12 ou mais novo, com `npm` (usamos Node 24.21 e npm 11.19)
+- uv, que instala sozinho o Python 3.11 ou mais novo (usamos uv 0.9.17 e Python 3.12)
+- `make`
+- um compilador C: Xcode Command Line Tools no macOS (`xcode-select --install`)
+  ou `build-essential` no Debian/Ubuntu. O `janus-swi` só tem pacote pronto
+  para Windows; no macOS e no Linux, o `uv sync` compila a extensão na hora.
+
+O Elm 0.19.2, o `elm-format` e o `elm-test` são instalados pelo `npm` em
+`frontend/node_modules`. Nada precisa ser instalado globalmente.
 
 **Instalação e execução:**
 
+Na raiz do repositório:
+
 ```sh
-[comandos exatos, na ordem]
+make install    # uv sync no backend e npm install no frontend (só na primeira vez)
+make dev        # sobe o backend na porta 8000 e o frontend na 5173
+```
+
+Depois, abra http://localhost:5173, escolha um puzzle e jogue. A
+documentação da API fica em http://localhost:8000/docs.
+
+Sem `make`, use dois terminais:
+
+```sh
+# terminal 1
+cd backend
+uv sync
+uv run fastapi dev app/main.py
+
+# terminal 2
+cd frontend
+npm install
+npm run dev
+```
+
+Se o `uv sync` falhar ao instalar o `janus-swi`, confira se `swipl --version`
+funciona e se há um compilador C. Se o SWI-Prolog foi atualizado depois da
+primeira instalação, o `janus-swi` guardado no cache ainda aponta para a
+versão antiga. Para compilá-lo de novo, rode na pasta `backend`:
+
+```sh
+uv sync --reinstall-package janus-swi --no-binary-package janus-swi --no-cache
 ```
 
 **Testes:**
 
 ```sh
-[comando para rodar os testes, se houver]
+make test           # tudo: PLUnit, pytest e elm-test
+make test-prolog    # só o Prolog
+make test-backend   # só a API, com o Prolog de verdade por trás
+make test-elm       # só o Elm
 ```
 
-**Testado em:** [Linux / Windows / macOS, navegador]
+Rode o `elm-test` por `make test-elm` ou `npm test`, não por `npx elm-test`:
+o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
+
+**Testado em:** macOS 27.2 (Apple Silicon), no Chromium 156
 
 ## 4. Arquitetura
 
