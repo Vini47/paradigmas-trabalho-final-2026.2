@@ -27,6 +27,7 @@ test-prolog:
 	swipl -g run_tests -t halt backend/prolog/test_solver.pl
 	swipl -g run_tests -t halt backend/prolog/test_tactics.pl
 	swipl -g run_tests -t halt backend/prolog/test_hint.pl
+	swipl -g run_tests -t halt backend/prolog/test_api.pl
 
 test-backend:
 	cd backend && uv run pytest
