@@ -96,3 +96,47 @@ test(moving_wall_becomes_a_shield, true(Status == playing)) :-
     state_status(State, Status).
 
 :- end_tests(outcome_with_arrows).
+
+:- begin_tests(crossfire).
+
+test(reflected_arrow_kills_another_archer,
+     true((Events == [archer_removed(3-2)],
+           Archers == [archer(0-0, right)]))) :-
+    board([wall(0-3, down)], [archer(0-0, right), archer(3-2, left)], State0),
+    reflecting(State0, State1),
+    resolve_crossfire(State1, State, Events),
+    state_archers(State, Archers).
+
+%   Com o decreto block, a mesma disposição não mata ninguém.
+test(blocked_arrow_kills_nobody, true(Events == [])) :-
+    board([wall(0-3, down)], [archer(0-0, right), archer(3-2, left)], State0),
+    resolve_crossfire(State0, _State, Events).
+
+%   Flecha direta (sem reflexão) só para no outro arqueiro.
+test(direct_arrow_kills_nobody, true(Events == [])) :-
+    board([], [archer(0-0, right), archer(0-3, down)], State),
+    resolve_crossfire(State, _, Events).
+
+%   A flecha refletida volta ao próprio arqueiro e não o elimina.
+test(own_arrow_is_harmless,
+     true((Events == [], Cells == [2-3, 3-2, 3-3]))) :-
+    board([wall(2-4, up), wall(4-3, up), wall(3-1, up)],
+          [archer(2-2, right)], State0),
+    reflecting(State0, State),
+    resolve_crossfire(State, _, Events),
+    threatened_cells(State, Cells).
+
+:- end_tests(crossfire).
+
+:- begin_tests(arrow_event).
+
+test(path_ends_at_the_target,
+     true(Event == arrow_fired(0-0, [0-1, 0-2, 0-3]))) :-
+    board([], [archer(0-0, right)], State),
+    arrow_event(State, 0-3, Event).
+
+test(safe_cell_has_no_event, fail) :-
+    board([], [archer(0-0, right)], State),
+    arrow_event(State, 1-1, _).
+
+:- end_tests(arrow_event).

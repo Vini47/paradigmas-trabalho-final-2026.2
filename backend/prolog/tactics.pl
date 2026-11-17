@@ -19,7 +19,9 @@
     mutáveis: arrow_trace/4 descreve o trajeto e threatened/2 o consulta.
 */
 :- module(tactics,
-          [ threatened/2,       % +State, ?Pos
+          [ threatened/2,           % +State, ?Pos
+            resolve_crossfire/3,    % +State0, -State, -Events
+            arrow_event/3,          % +State, +Pos, -Event
             apply_push/4,       % +Dir, +State0, -State, -Events
             apply_rewrite/4     % +Decree, +State0, -State, -Events
           ]).
@@ -88,6 +90,53 @@ fly(Pos, Dir, Reflected, Steps, Ctx, Cells, Killed) :-
     ;   Cells = [Next | Cells1],
         fly(Next, Dir, Reflected, Steps1, Ctx, Cells1, Killed)
     ).
+
+/* =========================================================================
+   1b. FOGO AMIGO E EVENTO DA FLECHA
+   ========================================================================= */
+
+%!  resolve_crossfire(+State0, -State, -Events) is det.
+%
+%   Arqueiros atingidos por uma flecha REFLETIDA são eliminados. Os tiros
+%   são simultâneos: o trajeto de cada flecha é calculado sobre State0.
+%   O engine.pl chama este passo antes de decidir as ameaças, então um
+%   arqueiro eliminado deixa de ameaçar.
+resolve_crossfire(State0, State, Events) :-
+    state_archers(State0, Archers0),
+    findall(Pos,
+            ( member(Archer, Archers0),
+              arrow_trace(State0, Archer, _Cells, Killed),
+              member(Pos, Killed) ),
+            Hits0),
+    sort(Hits0, Hits),
+    survivors(Archers0, Hits, Archers),
+    (   Hits == []
+    ->  State = State0
+    ;   set_archers(State0, Archers, State)
+    ),
+    findall(archer_removed(Pos), member(Pos, Hits), Events).
+
+survivors([], _, []).
+survivors([archer(Pos, Dir) | Rest], Hits, Survivors) :-
+    (   memberchk(Pos, Hits)
+    ->  Survivors = Survivors1
+    ;   Survivors = [archer(Pos, Dir) | Survivors1]
+    ),
+    survivors(Rest, Hits, Survivors1).
+
+%!  arrow_event(+State, +Pos, -Event) is semidet.
+%
+%   Event é arrow_fired(From, Path): a primeira flecha que atinge Pos e o
+%   trajeto dela até Pos. Falha se Pos não está ameaçada.
+arrow_event(State, Pos, arrow_fired(From, Path)) :-
+    state_archers(State, Archers),
+    once(( member(archer(From, Dir), Archers),
+           arrow_trace(State, archer(From, Dir), Cells, _),
+           path_until(Cells, Pos, Path) )).
+
+path_until([Pos | _], Pos, [Pos]) :- !.
+path_until([Cell | Cells], Pos, [Cell | Path]) :-
+    path_until(Cells, Pos, Path).
 
 /* =========================================================================
    2. EMPURRÃO E DECRETOS (provisórios até os próximos commits)
