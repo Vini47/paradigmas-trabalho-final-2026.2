@@ -148,3 +148,50 @@ def test_elm_fixtures_match_api():
     hint = client.post("/api/hint", json={"state": state}).json()
     assert fixtures["hintJson"]["action"] == hint["action"]
     assert set(fixtures["hintJson"]) == set(hint)
+
+
+def archer_state(knight_col: int) -> dict:
+    """Arqueiro em (0,0) atirando para baixo: a coluna 0 inteira fica ameaçada.
+
+    Nenhum puzzle de puzzle/2 tem arqueiros ainda, então este estado é a
+    única forma de exercitar ameaças e a derrota por flecha pela API.
+    """
+    return {
+        "knight": {"row": 5, "col": knight_col},
+        "exit": {"row": 0, "col": 5},
+        "walls": [],
+        "archers": [{"row": 0, "col": 0, "direction": "down"}],
+        "decrees": {"wall": "block", "push": "single"},
+        "turn": 0,
+        "limit": 10,
+        "status": "playing",
+    }
+
+
+def test_archer_threats_and_loss():
+    column_0 = [{"row": r, "col": 0} for r in range(1, 6)]
+    wait = {"type": "wait"}
+
+    # Fora da linha de tiro: a partida segue e as ameaças vêm do Prolog.
+    safe = client.post("/api/move", json={"state": archer_state(1), "action": wait})
+    assert safe.status_code == 200
+    safe = safe.json()
+    assert safe["game"]["state"]["status"] == "playing"
+    assert safe["game"]["threats"] == column_0
+    assert [e["type"] for e in safe["events"]] == ["knight_waited"]
+
+    # Na linha de tiro: derrota, com a flecha e o motivo nos eventos.
+    hit = client.post("/api/move", json={"state": archer_state(0), "action": wait})
+    assert hit.status_code == 200
+    hit = hit.json()
+    assert hit["game"]["state"]["status"] == "lost"
+    assert hit["game"]["actions"] == []
+    assert [e["type"] for e in hit["events"]] == [
+        "knight_waited",
+        "arrow_fired",
+        "game_lost",
+    ]
+    arrow = hit["events"][1]
+    assert arrow["from"] == {"row": 0, "col": 0}
+    assert arrow["path"] == column_0
+    assert hit["events"][2]["reason"] == "threatened"
