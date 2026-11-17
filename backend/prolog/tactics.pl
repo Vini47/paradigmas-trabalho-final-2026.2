@@ -143,8 +143,64 @@ path_until([Cell | Cells], Pos, [Cell | Path]) :-
    ========================================================================= */
 
 %!  apply_push(+Dir, +State0, -State, -Events) is semidet.
-apply_push(_Dir, _State0, _State, _Events) :-
-    fail.
+%
+%   O cavaleiro empurra o arqueiro da casa vizinha na direção Dir. O
+%   alcance vem do decreto (single = 1 casa, double = 2). Passo a passo:
+%
+%     - muralha ou outro arqueiro na frente: o arqueiro é ELIMINADO;
+%     - borda do tabuleiro ou casa da saída: o arqueiro PARA;
+%     - caso contrário, avança uma casa.
+%
+%   Falha se não há arqueiro ali ou se o empurrão não muda nada (nem
+%   move nem elimina). O cavaleiro não sai do lugar.
+apply_push(Dir, State0, State, Events) :-
+    state_knight(State0, Knight),
+    next_pos(Knight, Dir, Target),
+    state_archers(State0, Archers0),
+    selectchk(archer(Target, ArcherDir), Archers0, Others),
+    push_range(State0, Range),
+    state_walls(State0, Walls),
+    state_exit(State0, Exit),
+    slide(Target, Dir, Range, push(Walls, Others, Exit), Final, Outcome),
+    (   Outcome == removed
+    ->  Archers = Others,
+        moved_events(Target, Final, Moved),
+        append(Moved, [archer_removed(Final)], Events)
+    ;   Final \== Target,
+        sort([archer(Final, ArcherDir) | Others], Archers),
+        Events = [archer_pushed(Target, Final)]
+    ),
+    set_archers(State0, Archers, State).
+
+push_range(State, Range) :-
+    state_decrees(State, Decrees),
+    memberchk(push-Kind, Decrees),
+    range_cells(Kind, Range).
+
+range_cells(single, 1).
+range_cells(double, 2).
+
+%!  slide(+Pos, +Dir, +Steps, +Ctx, -Final, -Outcome) is det.
+%
+%   Outcome é removed (esmagado) ou stopped (terminou onde Final está).
+slide(Pos, _Dir, 0, _Ctx, Pos, stopped) :- !.
+slide(Pos, Dir, Steps, Ctx, Final, Outcome) :-
+    Ctx = push(Walls, Others, Exit),
+    next_pos(Pos, Dir, Next),
+    (   (   memberchk(wall(Next, _), Walls)
+        ;   memberchk(archer(Next, _), Others)
+        )
+    ->  Final = Pos, Outcome = removed
+    ;   (   \+ in_bounds(Next)
+        ;   Next == Exit
+        )
+    ->  Final = Pos, Outcome = stopped
+    ;   Steps1 is Steps - 1,
+        slide(Next, Dir, Steps1, Ctx, Final, Outcome)
+    ).
+
+moved_events(Pos, Pos, []) :- !.
+moved_events(From, To, [archer_pushed(From, To)]).
 
 %!  apply_rewrite(+Decree, +State0, -State, -Events) is semidet.
 %

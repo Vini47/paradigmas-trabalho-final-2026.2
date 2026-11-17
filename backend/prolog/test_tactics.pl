@@ -185,3 +185,80 @@ test(unknown_decree_is_rejected, fail) :-
     move(State, rewrite(wall-explode), _).
 
 :- end_tests(rewrite).
+
+%   push_board(+Knight, +Exit, +Walls, +Archers, -State)
+push_board(Knight, Exit, Walls, Archers, State) :-
+    new_state(Knight, Exit, Walls, Archers, 20, State).
+
+double_push(State0, State) :-
+    apply_rewrite(push-double, State0, State, _).
+
+:- begin_tests(push).
+
+test(moves_one_cell_and_keeps_direction) :-
+    push_board(3-3, 5-0, [], [archer(3-4, down)], State0),
+    apply_push(right, State0, State, Events),
+    Events == [archer_pushed(3-4, 3-5)],
+    state_archers(State, [archer(3-5, down)]),
+    state_knight(State, 3-3).
+
+test(no_archer_to_push, fail) :-
+    push_board(3-3, 5-0, [], [archer(3-4, down)], State),
+    apply_push(up, State, _, _).
+
+test(wall_behind_kills_the_archer) :-
+    push_board(3-3, 5-0, [wall(3-5, up)], [archer(3-4, down)], State0),
+    apply_push(right, State0, State, Events),
+    Events == [archer_removed(3-4)],
+    state_archers(State, []).
+
+test(another_archer_behind_kills_it) :-
+    push_board(3-3, 5-0, [], [archer(3-4, down), archer(3-5, left)], State0),
+    apply_push(right, State0, State, Events),
+    Events == [archer_removed(3-4)],
+    state_archers(State, [archer(3-5, left)]).
+
+test(border_stops_the_archer_but_push_is_useless, fail) :-
+    push_board(3-4, 5-0, [], [archer(3-5, down)], State),
+    apply_push(right, State, _, _).
+
+test(exit_blocks_the_archer, fail) :-
+    push_board(3-3, 3-5, [], [archer(3-4, down)], State),
+    apply_push(right, State, _, _).
+
+test(double_push_moves_two_cells) :-
+    push_board(3-0, 5-5, [], [archer(3-1, down)], State0),
+    double_push(State0, State1),
+    apply_push(right, State1, State, Events),
+    Events == [archer_pushed(3-1, 3-3)],
+    state_archers(State, [archer(3-3, down)]).
+
+test(double_push_against_a_wall_on_the_second_cell) :-
+    push_board(3-0, 5-5, [wall(3-3, up)], [archer(3-1, down)], State0),
+    double_push(State0, State1),
+    apply_push(right, State1, State, Events),
+    Events == [archer_pushed(3-1, 3-2), archer_removed(3-2)],
+    state_archers(State, []).
+
+test(double_push_stops_at_the_border_after_one_cell) :-
+    push_board(3-3, 5-0, [], [archer(3-4, down)], State0),
+    double_push(State0, State1),
+    apply_push(right, State1, _State, Events),
+    Events == [archer_pushed(3-4, 3-5)].
+
+test(push_spends_the_turn_and_walls_move) :-
+    push_board(3-3, 5-0, [wall(0-1, right)], [archer(3-4, down)], State0),
+    move(State0, push(right), State, Events),
+    Events == [archer_pushed(3-4, 3-5), wall_moved(0-1, 0-2)],
+    state_turn(State, 1).
+
+%   O empurrão salva o cavaleiro: sem ele, o arqueiro acima o acerta.
+test(push_can_remove_the_threat) :-
+    push_board(4-4, 5-0, [wall(2-4, left)], [archer(3-4, down)], State0),
+    move(State0, wait, Waited),
+    state_status(Waited, lost),
+    move(State0, push(up), State, Events),
+    Events == [archer_removed(3-4), wall_moved(2-4, 2-3)],
+    state_status(State, playing).
+
+:- end_tests(push).
