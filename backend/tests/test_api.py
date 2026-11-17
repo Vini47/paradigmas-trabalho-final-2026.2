@@ -6,8 +6,9 @@ encontra sozinho.
 
 Rodar: `uv run pytest` (na pasta backend) ou `make test-backend` (na raiz).
 
-As regras do Sudoku são testadas em Prolog (prolog/test_sudoku.pl). Aqui
-conferimos só a "cola": rotas, formato do JSON e códigos de status.
+As regras do Castelo são testadas em Prolog (prolog/test_*.pl). Aqui
+conferimos só a "cola": rotas, formato do JSON e códigos de status. Nada é
+simulado: cada teste passa pelo janus e pelo Prolog de verdade.
 """
 
 from fastapi.testclient import TestClient
@@ -16,68 +17,73 @@ from app.main import app
 
 client = TestClient(app)
 
-# O mesmo puzzle de example_puzzle/1 em sudoku.pl.
-EXAMPLE = [
-    [5, 3, 0, 0, 7, 0, 0, 0, 0],
-    [6, 0, 0, 1, 9, 5, 0, 0, 0],
-    [0, 9, 8, 0, 0, 0, 0, 6, 0],
-    [8, 0, 0, 0, 6, 0, 0, 0, 3],
-    [4, 0, 0, 8, 0, 3, 0, 0, 1],
-    [7, 0, 0, 0, 2, 0, 0, 0, 6],
-    [0, 6, 0, 0, 0, 0, 2, 8, 0],
-    [0, 0, 0, 4, 1, 9, 0, 0, 5],
-    [0, 0, 0, 0, 8, 0, 0, 7, 9],
-]
+
+def puzzle(puzzle_id: int) -> dict:
+    """O `game` (estado, ameaças, ações) do puzzle pedido, vindo da API."""
+    puzzles = client.get("/api/puzzles").json()
+    return next(p["game"] for p in puzzles if p["id"] == puzzle_id)
 
 
-def solved_example() -> list[list[int]]:
-    """A solução do puzzle de exemplo, obtida pela própria API."""
-    return client.post("/api/solve", json={"board": EXAMPLE}).json()["board"]
+def assert_rejected(response):
+    """Toda recusa é um 422 com `detail` em texto (é o que o Elm exibe)."""
+    assert response.status_code == 422
+    assert isinstance(response.json()["detail"], str)
 
 
-def test_solve():
-    response = client.post("/api/solve", json={"board": EXAMPLE})
+def test_list_puzzles():
+    response = client.get("/api/puzzles")
     assert response.status_code == 200
-    assert response.json()["board"][0] == [5, 3, 4, 6, 7, 8, 9, 1, 2]
+    puzzles = response.json()
+    assert [p["id"] for p in puzzles] == [1, 2, 3]
+    assert set(puzzles[0]["game"]) == {"state", "threats", "actions"}
 
 
-def test_solve_without_solution():
-    board = [row[:] for row in EXAMPLE]  # cópia, para não alterar EXAMPLE
-    board[0][2] = 5  # dois 5 na primeira linha
-    response = client.post("/api/solve", json={"board": board})
-    assert response.status_code == 422
+def test_play_puzzle_1_until_won():
+    state = puzzle(1)["state"]
+    actions = client.post("/api/solve", json={"state": state}).json()["actions"]
+    assert actions
+
+    # Reenvia a cada jogada o estado devolvido pela anterior: confere que o
+    # que sai do Prolog entra de volta sem perdas.
+    for action in actions:
+        response = client.post("/api/move", json={"state": state, "action": action})
+        assert response.status_code == 200
+        body = response.json()
+        state = body["game"]["state"]
+
+    assert state["status"] == "won"
+    assert body["events"][-1]["type"] == "game_won"
 
 
-def test_solve_rejects_malformed_board():
-    # Quem rejeita aqui é o Pydantic, antes de o Prolog ser chamado.
-    response = client.post("/api/solve", json={"board": [[1, 2, 3]]})
-    assert response.status_code == 422
+def test_rejections():
+    state = puzzle(1)["state"]
+    step_right = {"type": "step", "direction": "right"}
+
+    # Estado malformado.
+    assert_rejected(client.post("/api/move", json={"state": {}, "action": step_right}))
+    # Jogada ilegal: o cavaleiro está na borda esquerda.
+    left = {"type": "step", "direction": "left"}
+    assert_rejected(client.post("/api/move", json={"state": state, "action": left}))
+    # Jogada depois de a partida terminar.
+    actions = client.post("/api/solve", json={"state": state}).json()["actions"]
+    final = state
+    for action in actions:
+        body = client.post("/api/move", json={"state": final, "action": action}).json()
+        final = body["game"]["state"]
+    response = client.post("/api/move", json={"state": final, "action": step_right})
+    assert_rejected(response)
+    assert response.json()["detail"] == "A partida já terminou."
+    # Busca sem solução dentro do limite de turnos.
+    short = {**puzzle(2)["state"], "limit": 5}
+    assert_rejected(client.post("/api/solve", json={"state": short}))
+    # Corpo sem a chave `action`.
+    assert_rejected(client.post("/api/move", json={"state": state}))
 
 
-def test_generate():
-    response = client.post("/api/generate", json={"difficulty": "easy"})
+def test_hint_shape():
+    response = client.post("/api/hint", json={"state": puzzle(1)["state"]})
     assert response.status_code == 200
-    board = response.json()["board"]
-    assert len(board) == 9 and all(len(row) == 9 for row in board)
-    assert 0 in sum(board, [])  # sum(..., []) concatena as linhas: há casa vazia
-
-
-def test_hint():
-    response = client.post("/api/hint", json={"board": EXAMPLE})
-    assert response.status_code == 200
-    hint = response.json()
-    assert EXAMPLE[hint["row"]][hint["col"]] == 0  # a dica é para uma casa vazia
-
-
-def test_hint_on_complete_board():
-    response = client.post("/api/hint", json={"board": solved_example()})
-    assert response.status_code == 422
-    assert response.json()["detail"] == "O tabuleiro já está completo."
-
-
-def test_hint_on_full_board_with_errors():
-    board = solved_example()
-    board[0][0], board[0][1] = board[0][1], board[0][0]  # troca dois números
-    response = client.post("/api/hint", json={"board": board})
-    assert response.status_code == 422
-    assert "não tem solução" in response.json()["detail"]
+    body = response.json()
+    assert set(body) == {"action", "reason"}
+    assert body["action"] == {"type": "step", "direction": "right"}
+    assert isinstance(body["reason"], str) and body["reason"]
