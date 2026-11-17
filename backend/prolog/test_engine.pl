@@ -195,11 +195,15 @@ test(no_move_after_losing, fail) :-
 :- begin_tests(legal_actions).
 
 %   Com a ação livre, move/3 enumera exatamente as jogadas válidas.
-test(open_board, true(Actions == [step(up), step(down), step(left), step(right), wait])) :-
+test(open_board,
+     true(Actions == [step(up), step(down), step(left), step(right), wait,
+                      rewrite(wall-reflect), rewrite(push-double)])) :-
     empty_board(3-3, State),
     findall(Action, move(State, Action, _), Actions).
 
-test(corner_with_a_wall, true(Actions == [step(down), wait])) :-
+test(corner_with_a_wall,
+     true(Actions == [step(down), wait,
+                      rewrite(wall-reflect), rewrite(push-double)])) :-
     new_state(0-0, 5-5, [wall(0-1, down)], [], 20, State),
     findall(Action, move(State, Action, _), Actions).
 

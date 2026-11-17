@@ -202,4 +202,16 @@ test(writes_events) :-
     event_dict(game_lost(turn_limit), Lost),
     get_dict(reason, Lost, turn_limit).
 
+test(writes_tactical_events) :-
+    event_dict(archer_removed(3-2), Removed),
+    get_dict(type, Removed, archer_removed),
+    get_dict(at, Removed, At),
+    get_dict(row, At, 3),
+    event_dict(arrow_fired(0-0, [0-1, 0-2]), Fired),
+    get_dict(path, Fired, [_, Second]),
+    get_dict(col, Second, 2),
+    event_dict(decree_rewritten(wall-reflect), Decree),
+    get_dict(decree, Decree, D),
+    get_dict(effect, D, reflect).
+
 :- end_tests(json).

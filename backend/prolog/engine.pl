@@ -8,7 +8,7 @@
     ----------------------------------------------
         1. a ação do jogador é validada e aplicada;
         2. as muralhas se movem;
-        3. as ameaças são recalculadas (com as muralhas já no lugar novo);
+        3. o fogo amigo é resolvido e as ameaças são recalculadas;
         4. o turno soma 1 e a situação da partida é decidida.
 
     move/4 é literalmente a conjunção dessas etapas. Se qualquer uma falhar
@@ -59,8 +59,9 @@ move(State0, Action, State, Events) :-
     state_status(State0, playing),
     apply_action(Action, State0, State1, ActionEvents),
     move_walls(State1, State2, WallEvents),
-    end_turn(State2, State, EndEvents),
-    append([ActionEvents, WallEvents, EndEvents], Events).
+    resolve_crossfire(State2, State3, FireEvents),
+    end_turn(State3, State, EndEvents),
+    append([ActionEvents, WallEvents, FireEvents, EndEvents], Events).
 
 
 /* =========================================================================
@@ -181,9 +182,10 @@ end_turn(State0, State, Events) :-
 %   O corte (!) em cada cláusula faz valer só a PRIMEIRA condição
 %   verdadeira. Sem ele, uma casa ameaçada que também é a saída daria duas
 %   respostas (lost e, no backtracking, won).
-outcome(State, lost, [game_lost(threatened)]) :-
+outcome(State, lost, [Fired, game_lost(threatened)]) :-
     state_knight(State, Knight),
     threatened(State, Knight),
+    arrow_event(State, Knight, Fired),
     !.
 outcome(State, won, [game_won]) :-
     state_knight(State, Pos),
