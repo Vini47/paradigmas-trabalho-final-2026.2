@@ -225,8 +225,9 @@
 :root {
   /* --- Tipografia --- */
   --font-title: var(--font-display);  /* título "Castelo Inquieto" */
-  /* As peças do tabuleiro são letras (C, S, M, A) na fonte da interface. */
-  --font-pieces: var(--font-sans);
+  /* Fonte dos símbolos das peças (♞ e ➤). As fontes do sistema cobrem os
+     dois, então não precisamos de fonte de ícones. */
+  --font-pieces: ui-sans-serif, system-ui, sans-serif;
 
   /* --- Layout --- */
   --panel-width: 22rem;  /* painel lateral (telas largas) */
@@ -254,6 +255,7 @@
   --wall-color: var(--color-neutral);
   --archer-color: var(--color-secondary);
   --threatened-color: var(--color-error);
+  --brick-mortar: color-mix(in oklch, var(--color-neutral-content) 22%, transparent);
 
   /* --- Fundo da página --- */
   /* Vários gradientes radiais sobrepostos formam um "mesh gradient". */
@@ -277,6 +279,10 @@
 [data-theme="dark"] {
   --texture-opacity: 0.2;
   --board-box-color: color-mix(in oklch, var(--color-base-content) 55%, transparent);
+  /* No tema escuro, o `neutral` fica quase da cor do fundo; a muralha passa
+     a ser uma pedra cinza mais clara, e as juntas, escuras. */
+  --wall-color: color-mix(in oklch, var(--color-base-content) 42%, var(--color-base-100));
+  --brick-mortar: color-mix(in oklch, var(--color-base-100) 55%, transparent);
 }
 
 
@@ -470,11 +476,14 @@
 
   /* ---------- Painel da partida ---------- */
 
-  .status {
-    @apply flex flex-col gap-1 text-sm;
+  /* Turno, barra de turnos e decretos. O nome não pode ser só `status`:
+     o daisyUI 5 já tem um componente `.status` (uma bolinha de 0,5rem), e
+     as regras dele encolheriam o painel inteiro. */
+  .turn-status {
+    @apply flex flex-col gap-2 text-sm;
   }
 
-  .status-turn {
+  .turn-status-title {
     @apply text-base font-semibold;
   }
 
@@ -500,7 +509,7 @@
   /* ---------- Tabuleiro ----------
      `container-type: inline-size` transforma o tabuleiro num CONTAINER:
      dentro dele, a unidade `cqi` vale 1% da largura do tabuleiro. Assim o
-     tamanho das letras acompanha o tabuleiro, qualquer que seja a tela
+     tamanho das peças acompanha o tabuleiro, qualquer que seja a tela
      (veja `.cell`, abaixo).
 
      `grid-rows-6` é tão necessário quanto `grid-cols-6`: sem ele, a altura
@@ -527,17 +536,21 @@
     border-radius: var(--board-radius);
   }
 
+  /* Tabuleiro + legenda, um embaixo do outro. */
+  .board-area {
+    @apply flex flex-col gap-3;
+  }
+
   /* ---------- Casas ----------
-     As 36 casas são filhas do tabuleiro, em ordem de leitura. Cada peça é
-     uma letra (C, S, M, A) colorida pelo modificador da casa; as muralhas e
-     os arqueiros ganham também uma seta (`.cell-direction`). */
+     As 36 casas são filhas do tabuleiro, em ordem de leitura. O modificador
+     da casa (`cell--knight`, `cell--wall`...) pinta o fundo; o desenho da
+     peça fica num `.piece` dentro dela. */
 
   .cell {
     @apply relative flex items-center justify-center select-none;
     /* 100cqi = largura do tabuleiro; / 6 = largura de uma casa. */
+    --cell: calc(100cqi / 6);
     font-family: var(--font-pieces);
-    font-size: calc(100cqi / 6 * 0.42);
-    font-weight: 700;
     line-height: 1;
     border-right: var(--board-line-thin) solid var(--board-line-color);
     border-bottom: var(--board-line-thin) solid var(--board-line-color);
@@ -547,36 +560,289 @@
     &:nth-child(n + 31) { border-bottom: none; }
   }
 
-  .cell--knight {
-    background-color: var(--knight-color);
+  /* Fundo suave nas casas com cavaleiro, saída e arqueiro: a peça é que
+     chama a atenção, não a casa. */
+  .cell--knight { background-color: color-mix(in oklch, var(--knight-color) 14%, transparent); }
+  .cell--exit   { background-color: color-mix(in oklch, var(--exit-color) 16%, transparent); }
+  .cell--archer { background-color: color-mix(in oklch, var(--archer-color) 12%, transparent); }
+
+  /* ---------- Peças ---------- */
+
+  .piece {
+    @apply flex items-center justify-center;
+  }
+
+  /* Cavaleiro: o símbolo ♞ numa ficha redonda da cor principal. */
+  .piece--knight {
+    width: 72%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font-size: calc(var(--cell) * 0.5);
+    background: var(--knight-color);
     color: var(--color-primary-content);
+    box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--knight-color) 80%, black);
   }
 
-  .cell--exit {
-    background-color: var(--exit-color);
-    color: var(--color-success-content);
+  /* Saída: um portal em arco. O retângulo ganha cantos de cima bem
+     arredondados; o `::after` desenha a abertura escura do portal. */
+  .piece--exit {
+    position: relative;
+    width: 56%;
+    height: 72%;
+    border-radius: 999px 999px 4px 4px;
+    background: var(--exit-color);
+    box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--exit-color) 80%, black);
+
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 22% 22% 0;
+      border-radius: 999px 999px 0 0;
+      background: color-mix(in oklch, var(--exit-color) 45%, black);
+    }
   }
 
-  .cell--wall {
+  /* Muralha: um bloco de tijolos do tamanho da casa. São dois gradientes
+     repetidos: um traça as juntas horizontais, o outro as verticais,
+     deslocadas a cada fileira como num muro de verdade. A muralha é uma
+     peça (e não o fundo da casa) para poder deslizar como as outras. */
+  .piece--wall {
+    --brick-h: calc(var(--cell) / 4);
+    --brick-w: calc(var(--cell) / 2);
+    width: 100%;
+    height: 100%;
     background-color: var(--wall-color);
-    color: var(--color-neutral-content);
+    background-image:
+      linear-gradient(var(--brick-mortar) 2px, transparent 2px),
+      linear-gradient(90deg, var(--brick-mortar) 2px, transparent 2px),
+      linear-gradient(90deg, var(--brick-mortar) 2px, transparent 2px);
+    background-size:
+      100% var(--brick-h),
+      var(--brick-w) calc(var(--brick-h) * 2),
+      var(--brick-w) calc(var(--brick-h) * 2);
+    background-position:
+      0 0,
+      0 0,
+      calc(var(--brick-w) / 2) var(--brick-h);
   }
 
-  .cell--archer {
-    background-color: var(--archer-color);
+  /* Arqueiro: ficha redonda com uma seta grande, que aponta para onde ele
+     atira. */
+  .piece--archer {
+    width: 72%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    border: calc(var(--cell) * 0.05) solid color-mix(in oklch, var(--archer-color) 60%, black);
+    background: var(--archer-color);
     color: var(--color-secondary-content);
+    box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--archer-color) 80%, black);
+  }
+
+  /* ---------- Setas de direção ----------
+     O símbolo ➤ aponta para a direita. `rotate` gira o símbolo para as
+     outras direções; o ângulo cresce no sentido horário. */
+
+  .arrow {
+    display: inline-block;
+    line-height: 1;
+  }
+  .arrow--right { rotate: 0deg; }
+  .arrow--down  { rotate: 90deg; }
+  .arrow--left  { rotate: 180deg; }
+  .arrow--up    { rotate: 270deg; }
+
+  .archer-arrow {
+    font-size: calc(var(--cell) * 0.36);
+  }
+
+  /* Na muralha, a seta fica num selo redondo no centro dos tijolos. */
+  .wall-arrow {
+    display: grid;
+    place-items: center;
+    width: 42%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font-size: calc(var(--cell) * 0.22);
+    background: color-mix(in oklch, var(--color-base-100) 85%, transparent);
+    color: var(--wall-color);
   }
 
   /* Casa ameaçada: listras diagonais feitas com `repeating-linear-gradient`.
-     Ficam na camada `background-image`, por cima da cor da peça, então a
-     ameaça aparece mesmo sobre o cavaleiro. */
+     Ficam por cima da cor da casa, então a ameaça aparece mesmo sob o
+     cavaleiro. */
   .cell--threatened {
     background-image: repeating-linear-gradient(
       -45deg,
-      color-mix(in oklch, var(--threatened-color) 35%, transparent) 0 4px,
+      color-mix(in oklch, var(--threatened-color) 45%, transparent) 0 4px,
       transparent 4px 9px
     );
-    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--threatened-color) 60%, transparent);
+    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--threatened-color) 75%, transparent);
+  }
+
+
+  /* ---------- O último turno no tabuleiro ----------
+     A View marca as casas com o que aconteceu no turno (veja `cellMarks` em
+     View.elm). Cada marca tem uma animação curta, que roda uma vez quando o
+     tabuleiro é criado. Quem pediu "reduzir movimento" no sistema não vê
+     nenhuma delas (seção 7). */
+
+  /* Peça que chegou: começa na casa antiga e desliza até a nova. `--dr` e
+     `--dc` são a distância em casas (linhas e colunas) até a casa antiga;
+     multiplicados por `--cell`, viram o deslocamento inicial. */
+  .piece--arrived {
+    position: relative;
+    z-index: 2;
+    animation: piece-slide 0.45s ease-out both;
+  }
+
+  @keyframes piece-slide {
+    from {
+      translate: calc(var(--dc) * var(--cell)) calc(var(--dr) * var(--cell));
+    }
+  }
+
+  /* Casa de onde uma peça saiu: um contorno tracejado que some. */
+  .cell--departed::after {
+    content: "";
+    position: absolute;
+    inset: 12%;
+    border: 2px dashed color-mix(in oklch, var(--color-base-content) 35%, transparent);
+    border-radius: 0.5rem;
+    animation: fade-out 0.9s ease-in forwards;
+  }
+
+  /* Muralha que bateu e voltou: um tranco no lugar. */
+  .cell--bounced .piece--wall {
+    animation: wall-bump 0.4s ease-out;
+  }
+
+  @keyframes wall-bump {
+    30% { scale: 0.86; }
+    60% { scale: 1.04; }
+  }
+
+  /* Cavaleiro que esperou: pulsa uma vez. */
+  .cell--waited .piece--knight {
+    animation: knight-wait 0.5s ease-in-out;
+  }
+
+  @keyframes knight-wait {
+    50% { scale: 0.88; }
+  }
+
+  /* Caminho da flecha: cada casa acende depois da anterior. O atraso é a
+     posição da casa no caminho (`--step`) vezes 70 ms. */
+  .cell--arrow::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: color-mix(in oklch, var(--threatened-color) 55%, transparent);
+    opacity: 0;
+    animation: arrow-flash 0.5s ease-out both;
+    animation-delay: calc(var(--step) * 70ms);
+  }
+
+  @keyframes arrow-flash {
+    30% { opacity: 1; }
+    to  { opacity: 0.25; }
+  }
+
+  /* Arqueiro eliminado: a cópia dele, com um X, encolhe e some. */
+  .piece--removed {
+    position: absolute;
+    font-size: calc(var(--cell) * 0.36);
+    animation: archer-out 0.7s ease-in forwards;
+  }
+
+  @keyframes archer-out {
+    to { scale: 0.3; opacity: 0; }
+  }
+
+  @keyframes fade-out {
+    to { opacity: 0; }
+  }
+
+  /* Selo de vitória ou derrota, por cima do tabuleiro. `pointer-events:
+     none` deixa o tabuleiro clicável por baixo. */
+  .board-banner {
+    @apply absolute rounded-box px-6 py-3 text-center font-bold shadow-lg;
+    inset: 50% auto auto 50%;
+    translate: -50% -50%;
+    z-index: 3;
+    pointer-events: none;
+    font-family: var(--font-title);
+    font-size: calc(100cqi * 0.09);
+    animation: banner-pop 0.5s ease-out both;
+  }
+
+  .board-banner--won {
+    background: var(--exit-color);
+    color: var(--color-success-content);
+  }
+
+  .board-banner--lost {
+    background: var(--threatened-color);
+    color: var(--color-error-content);
+  }
+
+  @keyframes banner-pop {
+    from { scale: 0.6; opacity: 0; }
+  }
+
+  /* Decreto reescrito no último turno: a etiqueta pisca uma vez. */
+  .decree--changed {
+    animation: decree-flash 0.9s ease-out;
+  }
+
+  @keyframes decree-flash {
+    20% {
+      border-color: var(--color-accent);
+      background: color-mix(in oklch, var(--color-accent) 30%, transparent);
+    }
+  }
+
+  /* ---------- Legenda ----------
+     Cada item usa as mesmas classes das casas (`cell--wall`,
+     `cell--threatened`...) num quadradinho, então a legenda acompanha
+     qualquer mudança no visual das peças. */
+
+  .legend {
+    @apply flex flex-wrap gap-x-4 gap-y-2 text-xs opacity-80;
+  }
+
+  .legend-item {
+    @apply flex items-center gap-2;
+  }
+
+  .legend-swatch {
+    --cell: 1.75rem;
+    @apply flex items-center justify-center;
+    width: var(--cell);
+    aspect-ratio: 1;
+    border-radius: 0.375rem;
+    border: 1px solid var(--board-line-color);
+    font-family: var(--font-pieces);
+    line-height: 1;
+  }
+
+  /* ---------- Turnos e decretos ---------- */
+
+  .turn-progress {
+    @apply progress progress-primary w-full;
+  }
+
+  .decrees {
+    @apply grid grid-cols-2 gap-2;
+  }
+
+  .decree {
+    @apply flex flex-col gap-0.5 rounded-box p-2;
+    border: 1px solid var(--glass-border);
+    background: color-mix(in oklch, var(--color-base-content) 5%, transparent);
+  }
+
+  .decree-title {
+    @apply text-xs font-semibold opacity-60;
   }
 
   .cell--selected {
@@ -588,6 +854,8 @@
     top: 6%;
     right: 10%;
     font-size: calc(100cqi / 6 * 0.24);
+  .decree-value {
+    @apply text-sm font-medium;
   }
 
   /* ---------- Ações ---------- */
@@ -600,7 +868,9 @@
     @apply grid-cols-3;
   }
 
-  .action-button          { @apply btn; }
+  /* O `btn` do daisyUI tem altura fixa; `h-auto` deixa o botão crescer
+     quando o texto quebra em duas linhas ("Decretar: empurrão de 2 casas"). */
+  .action-button          { @apply btn h-auto min-h-10 py-2 leading-tight; }
   .action-button--hint    { @apply btn-secondary; }
   .action-button--solve   { @apply btn-accent; }
   .action-button--reset   { @apply btn-ghost; }

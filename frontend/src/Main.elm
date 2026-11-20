@@ -42,6 +42,7 @@ import Castle
 import Html exposing (Html, aside, button, div, footer, h1, header, input, label, li, main_, ol, p, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_, value)
 import Html.Events exposing (onCheck, onClick)
+import View
 
 
 
@@ -526,6 +527,10 @@ clearTurn model =
 
 
 -- VIEW
+--
+-- O tabuleiro e as partes do painel que só dependem do jogo ficam em
+-- View.elm. Aqui fica o que depende do Model: a lista de puzzles, os
+-- avisos, os botões de ajuda e a montagem da página.
 
 
 view : Model -> Html Msg
@@ -692,6 +697,10 @@ pieceName piece =
 
         ArcherPiece direction ->
             "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
+
+
+
+-- VIEW: PAINEL LATERAL
 
 
 viewPanel : Model -> List (Html Msg)
@@ -884,6 +893,9 @@ viewDecreeControls model game =
         )
 
 
+{-| Dica e solução só valem com a partida em andamento. Reiniciar continua
+disponível depois do fim da partida, para jogar de novo.
+-}
 viewHelp : Model -> Bool -> Html Msg
 viewHelp model playing =
     div [ class "actions actions--help" ]
