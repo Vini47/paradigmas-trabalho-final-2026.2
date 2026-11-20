@@ -220,6 +220,8 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
 [type Msg = ...]
 ```
 
+A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingPhase`, `ChoosingDecree`, `Animating`, `WonPhase` e `LostPhase`. O Elm rejeita jogadas fora de `PlayingPhase`, decretos fora de `ChoosingDecree` e reinícios ou trocas de puzzle durante animações/requisições. `Remote` separa carregamento, sucesso e falha; `Result` preserva os erros HTTP; `pending` impede requisições concorrentes. `eventQueue` apresenta os eventos devolvidos pelo Prolog em ordem através de uma subscription temporal.
+
 [Explicação das escolhas.]
 
 ### 6.2 Conceitos do paradigma funcional utilizados
