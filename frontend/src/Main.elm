@@ -24,20 +24,11 @@ sempre o último estado recebido, porque o servidor não guarda a partida.
 
 import Api
 import Browser
-import Castle
-    exposing
-        ( Action
-        , Direction(..)
-        , Event(..)
-        , Game
-        , LossReason
-        , Piece(..)
-        , Position
-        , Status(..)
-        )
-import Html exposing (Html, aside, button, div, footer, h1, header, input, label, li, main_, ol, p, span, text, ul)
+import Castle exposing (Action, Event, Game, Status(..))
+import Html exposing (Html, aside, button, div, footer, h1, header, input, label, main_, span, text)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_, value)
 import Html.Events exposing (onCheck, onClick)
+import View
 
 
 
@@ -357,15 +348,9 @@ clearTurn model =
 
 -- VIEW
 --
--- As funções de HTML do Elm seguem sempre o formato:
---
---     elemento [ atributos ] [ filhos ]
---
--- As classes usadas aqui são SEMÂNTICAS: dizem o que o elemento é
--- ("board", "cell", "action-button"), e não como ele aparece. A aparência
--- fica toda em src/style.css (ou style-simples.css). Os modificadores
--- (classes com `--`, como "cell--threatened") são ligados e desligados com
--- `classList`, que recebe pares (classe, condição).
+-- O tabuleiro e as partes do painel que só dependem do jogo ficam em
+-- View.elm. Aqui fica o que depende do Model: a lista de puzzles, os
+-- avisos, os botões de ajuda e a montagem da página.
 
 
 view : Model -> Html Msg
@@ -380,7 +365,7 @@ view model =
             ]
         , main_ [ class "app-main" ]
             [ div [ class "app-container game" ]
-                [ viewBoardArea model
+                [ View.board (Maybe.map .game model.current) model.events
                 , aside [ class "side-panel" ] (viewPanel model)
                 ]
             ]
@@ -413,131 +398,6 @@ viewThemeToggle model =
         , span [ class "swap-off" ] [ text "☀" ]
         , span [ class "swap-on" ] [ text "☾" ]
         ]
-
-
-
--- VIEW: TABULEIRO
-
-
-viewBoardArea : Model -> Html Msg
-viewBoardArea model =
-    case model.current of
-        Just { game } ->
-            div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
-                (List.map (viewCell game) Castle.allPositions)
-
-        Nothing ->
-            div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
-
-
-viewCell : Game -> Position -> Html Msg
-viewCell game position =
-    let
-        piece =
-            Castle.pieceAt game.state position
-
-        threatened =
-            Castle.isThreatened game position
-    in
-    div
-        [ class "cell"
-        , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
-        , classList [ ( "cell--threatened", threatened ) ]
-        , attribute "role" "img"
-        , attribute "aria-label" (cellLabel position piece threatened)
-        ]
-        (Maybe.map viewPiece piece |> Maybe.withDefault [])
-
-
-pieceClass : Piece -> String
-pieceClass piece =
-    case piece of
-        KnightPiece ->
-            "cell--knight"
-
-        ExitPiece ->
-            "cell--exit"
-
-        WallPiece _ ->
-            "cell--wall"
-
-        ArcherPiece _ ->
-            "cell--archer"
-
-
-{-| Uma letra por peça (C, S, M, A); muralhas e arqueiros ganham uma seta
-com a direção.
--}
-viewPiece : Piece -> List (Html Msg)
-viewPiece piece =
-    case piece of
-        KnightPiece ->
-            [ text "C" ]
-
-        ExitPiece ->
-            [ text "S" ]
-
-        WallPiece direction ->
-            [ text "M", viewDirection direction ]
-
-        ArcherPiece direction ->
-            [ text "A", viewDirection direction ]
-
-
-viewDirection : Direction -> Html Msg
-viewDirection direction =
-    span [ class "cell-direction" ] [ text (directionArrow direction) ]
-
-
-directionArrow : Direction -> String
-directionArrow direction =
-    case direction of
-        Up ->
-            "↑"
-
-        Down ->
-            "↓"
-
-        Left ->
-            "←"
-
-        Right ->
-            "→"
-
-
-{-| Texto para leitores de tela (acessibilidade). Linhas e colunas contam a
-partir de 1, como nas mensagens de `Castle.eventLabel`.
--}
-cellLabel : Position -> Maybe Piece -> Bool -> String
-cellLabel position piece threatened =
-    "Linha "
-        ++ String.fromInt (Castle.row position + 1)
-        ++ ", coluna "
-        ++ String.fromInt (Castle.col position + 1)
-        ++ ": "
-        ++ (Maybe.map pieceName piece |> Maybe.withDefault "vazia")
-        ++ (if threatened then
-                ", ameaçada"
-
-            else
-                ""
-           )
-
-
-pieceName : Piece -> String
-pieceName piece =
-    case piece of
-        KnightPiece ->
-            "cavaleiro"
-
-        ExitPiece ->
-            "saída"
-
-        WallPiece direction ->
-            "muralha, direção " ++ String.toLower (Castle.directionLabel direction)
-
-        ArcherPiece direction ->
-            "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
 
 
 
@@ -620,81 +480,18 @@ viewGamePanel model { game } =
         playing =
             game.state.status == Playing
     in
-    [ viewOutcome game model.events
-    , viewStatus game
+    [ View.outcome game model.events
+    , View.status game model.events
     , span [ class "panel-label" ] [ text "Jogadas" ]
-    , div [ class "actions" ]
-        (List.map (viewAction (model.pending || not playing)) game.actions)
+    , View.actions { locked = model.pending || not playing, onAction = ActionChosen } game.actions
     , span [ class "panel-label" ] [ text "Ajuda" ]
     , viewHelp model playing
     ]
         ++ List.filterMap identity
-            [ Maybe.map viewHint model.hint
-            , Maybe.map viewSolution model.solution
-            , viewEvents model.events
+            [ Maybe.map View.hint model.hint
+            , Maybe.map View.solution model.solution
+            , View.events model.events
             ]
-
-
-{-| Banner de vitória ou derrota. O estado só diz `Lost`; o motivo vem do
-evento `GameLost` do último turno.
--}
-viewOutcome : Game -> List Event -> Html Msg
-viewOutcome game events =
-    case game.state.status of
-        Playing ->
-            text ""
-
-        Won ->
-            div [ class "message message--success" ] [ text "Vitória! O cavaleiro chegou à saída." ]
-
-        Lost ->
-            div [ class "message message--error" ]
-                [ text
-                    (case lossReason events of
-                        Just reason ->
-                            "Derrota. " ++ Castle.lossReasonLabel reason ++ "."
-
-                        Nothing ->
-                            "Derrota."
-                    )
-                ]
-
-
-lossReason : List Event -> Maybe LossReason
-lossReason events =
-    events
-        |> List.filterMap
-            (\event ->
-                case event of
-                    GameLost reason ->
-                        Just reason
-
-                    _ ->
-                        Nothing
-            )
-        |> List.head
-
-
-viewStatus : Game -> Html Msg
-viewStatus game =
-    div [ class "status" ]
-        [ span [ class "status-turn" ]
-            [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
-        , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
-        , span [] [ text ("Decretos em vigor: " ++ Castle.decreesLabel game.state.decrees ++ ".") ]
-        ]
-
-
-{-| Um botão por ação que o servidor listou, na ordem em que chegaram.
--}
-viewAction : Bool -> Action -> Html Msg
-viewAction locked action =
-    button
-        [ class "action-button"
-        , disabled locked
-        , onClick (ActionChosen action)
-        ]
-        [ text (Castle.actionLabel action) ]
 
 
 {-| Dica e solução só valem com a partida em andamento. Reiniciar continua
@@ -722,39 +519,3 @@ viewHelp model playing =
             ]
             [ text "Reiniciar" ]
         ]
-
-
-viewHint : Api.Hint -> Html Msg
-viewHint hint =
-    div [ class "note" ]
-        [ span [ class "panel-label" ] [ text "Dica" ]
-        , p [] [ text (Castle.actionLabel hint.action ++ ". " ++ hint.reason) ]
-        ]
-
-
-viewSolution : List Action -> Html Msg
-viewSolution actions =
-    div [ class "note" ]
-        [ span [ class "panel-label" ]
-            [ text ("Solução (" ++ String.fromInt (List.length actions) ++ " jogadas)") ]
-        , ol [ class "solution-list" ]
-            (List.map (\action -> li [] [ text (Castle.actionLabel action) ]) actions)
-        ]
-
-
-{-| O que aconteceu no último turno, na ordem em que aconteceu. Sem eventos
-(partida recém-escolhida ou reiniciada), não há o que mostrar.
--}
-viewEvents : List Event -> Maybe (Html Msg)
-viewEvents events =
-    if List.isEmpty events then
-        Nothing
-
-    else
-        Just
-            (div [ class "note" ]
-                [ span [ class "panel-label" ] [ text "Último turno" ]
-                , ul [ class "event-log" ]
-                    (List.map (\event -> li [] [ text (Castle.eventLabel event) ]) events)
-                ]
-            )

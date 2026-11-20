@@ -146,11 +146,11 @@
 
   /* ---------- Painel da partida ---------- */
 
-  .status {
+  .turn-status {
     @apply flex flex-col gap-1 text-sm;
   }
 
-  .status-turn {
+  .turn-status-title {
     @apply text-base font-semibold;
   }
 
@@ -179,9 +179,8 @@
 
 
   /* ---------- Casas ----------
-     Cada peça é uma letra (C, S, M, A) colorida pelo modificador da casa.
-     `relative` permite posicionar a seta de direção (`.cell-direction`)
-     dentro da casa. */
+     Cada casa é colorida pelo modificador da peça (`cell--knight`...).
+     Aqui as peças são só os símbolos (♞, ➤); o `style.css` desenha mais. */
 
   .cell {
     @apply relative flex h-12 w-12 select-none items-center justify-center border border-base-300 text-xl font-bold sm:h-16 sm:w-16 sm:text-2xl;
@@ -209,9 +208,10 @@
     );
   }
 
-  .cell-direction {
-    @apply absolute right-1 top-0.5 text-xs;
-  }
+  /* A seta ➤ aponta para a direita; `rotate` gira para as outras direções. */
+  .arrow--down  { rotate: 90deg; }
+  .arrow--left  { rotate: 180deg; }
+  .arrow--up    { rotate: 270deg; }
 
 
   /* ---------- Ações ---------- */
