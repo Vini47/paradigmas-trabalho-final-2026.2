@@ -697,7 +697,7 @@ viewPuzzleOption model entry =
         , disabled (model.pending || model.phase == Animating)
         , onClick (PuzzleChosen entry.id)
         ]
-        [ text ("Puzzle " ++ String.fromInt entry.id) ]
+        [ text entry.name ]
 
 
 viewMessages : Model -> Html Msg
