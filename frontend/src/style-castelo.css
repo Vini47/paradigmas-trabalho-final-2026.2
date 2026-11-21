@@ -385,6 +385,18 @@ button.action-button--solve {
   gap: 6px;
 }
 
+.pad-mode {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+.pad-mode--active {
+  outline: 3px solid var(--c-gold-2);
+  outline-offset: 1px;
+}
+
 .pad-key {
   padding: 0;
   font-size: 1.25rem;
