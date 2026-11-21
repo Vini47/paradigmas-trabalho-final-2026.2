@@ -854,6 +854,8 @@
     top: 6%;
     right: 10%;
     font-size: calc(100cqi / 6 * 0.24);
+  }
+
   .decree-value {
     @apply text-sm font-medium;
   }
