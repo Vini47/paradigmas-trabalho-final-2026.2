@@ -24,8 +24,22 @@ sempre o último estado recebido, porque o servidor não guarda a partida.
 
 import Api
 import Browser
-import Castle exposing (Action, Event, Game, Status(..))
-import Html exposing (Html, aside, button, div, footer, h1, header, input, label, main_, span, text)
+import Time
+import Castle
+    exposing
+        ( Action(..)
+        , Decree(..)
+        , Direction(..)
+        , Event(..)
+        , Game
+        , LossReason
+        , Piece(..)
+        , Position
+        , Status(..)
+        , WallEffect(..)
+        , PushRange(..)
+        )
+import Html exposing (Html, aside, button, div, footer, h1, header, input, label, li, main_, ol, p, span, text, ul)
 import Html.Attributes exposing (attribute, checked, class, classList, disabled, type_, value)
 import Html.Events exposing (onCheck, onClick)
 import View
@@ -45,7 +59,7 @@ main =
         { init = init
         , update = update
         , view = view
-        , subscriptions = \_ -> Sub.none
+        , subscriptions = subscriptions
         }
 
 
@@ -89,13 +103,26 @@ type alias Current =
     }
 
 
+type Phase
+    = Stopped
+    | PlayingPhase
+    | ChoosingDecree
+    | Animating
+    | WonPhase
+    | LostPhase
+
+
 type alias Model =
     { puzzles : Remote (List Api.PuzzleEntry)
     , current : Maybe Current
+    , phase : Phase
     , pending : Bool
     , hint : Maybe Api.Hint
     , solution : Maybe (List Action)
     , events : List Event
+    , eventQueue : List Event
+    , selected : Maybe Position
+    , decreeChoice : Maybe Decree
     , error : Maybe Api.Error
     , darkTheme : Bool
     }
@@ -108,10 +135,14 @@ init : Flags -> ( Model, Cmd Msg )
 init flags =
     ( { puzzles = Loading
       , current = Nothing
+      , phase = Stopped
       , pending = False
       , hint = Nothing
       , solution = Nothing
       , events = []
+      , eventQueue = []
+      , selected = Nothing
+      , decreeChoice = Nothing
       , error = Nothing
       , darkTheme = flags.darkTheme
       }
@@ -133,7 +164,12 @@ type Msg
     = GotPuzzles (Result Api.Error (List Api.PuzzleEntry))
     | PuzzlesRetryRequested
     | PuzzleChosen Int
+    | CellSelected Position
     | ActionChosen Action
+    | DecreeChosen Decree
+    | DecreeSelectionRequested
+    | DecreeSelectionCancelled
+    | AnimationTick Time.Posix
     | GotMove (Result Api.Error Api.MoveResult)
     | HintRequested
     | GotHint (Result Api.Error Api.Hint)
@@ -170,63 +206,143 @@ update msg model =
                     ( model, Cmd.none )
 
         PuzzleChosen id ->
-            whenIdle model (choosePuzzle id model)
+            if model.pending || model.phase == Animating then
+                ( model, Cmd.none )
+
+            else
+                choosePuzzle id model
+
+        CellSelected pos ->
+            if model.phase == PlayingPhase && not model.pending then
+                ( { model | selected = Just pos }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         ActionChosen action ->
-            -- Mesmo que o clique tenha escapado da `view`, só mandamos ao
-            -- servidor uma ação que ele próprio listou como legal.
-            case model.current of
-                Just current ->
-                    if Castle.isLegal current.game action then
-                        whenIdle model (startRequest model (Api.move current.game.state action GotMove))
+            if model.phase /= PlayingPhase || model.pending then
+                ( model, Cmd.none )
 
-                    else
+            else
+                case model.current of
+                    Just current ->
+                        if Castle.isLegal current.game action then
+                            startRequest model (Api.move current.game.state action GotMove)
+
+                        else
+                            ( model, Cmd.none )
+
+                    Nothing ->
                         ( model, Cmd.none )
 
-                Nothing ->
-                    ( model, Cmd.none )
+        DecreeSelectionRequested ->
+            if model.phase == PlayingPhase && not model.pending then
+                ( { model | phase = ChoosingDecree, decreeChoice = Nothing }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
+        DecreeSelectionCancelled ->
+            if model.phase == ChoosingDecree then
+                ( { model | phase = PlayingPhase, decreeChoice = Nothing }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
+
+        DecreeChosen decree ->
+            if model.phase /= ChoosingDecree || model.pending then
+                ( model, Cmd.none )
+
+            else
+                case model.current of
+                    Just current ->
+                        let
+                            action =
+                                Rewrite decree
+                        in
+                        if Castle.isLegal current.game action then
+                            startRequest { model | phase = PlayingPhase, decreeChoice = Just decree }
+                                (Api.move current.game.state action GotMove)
+
+                        else
+                            ( model, Cmd.none )
+
+                    Nothing ->
+                        ( model, Cmd.none )
+
+        AnimationTick _ ->
+            advanceEvent model
 
         GotMove result ->
-            whenPending model (receiveMove result model)
+            if model.pending then
+                receiveMove result model
+
+            else
+                ( model, Cmd.none )
 
         HintRequested ->
-            case playingGame model of
-                Just game ->
-                    whenIdle model (startRequest model (Api.hint game.state GotHint))
+            if model.phase /= PlayingPhase || model.pending then
+                ( model, Cmd.none )
 
-                Nothing ->
-                    ( model, Cmd.none )
+            else
+                case playingGame model of
+                    Just game ->
+                        startRequest model (Api.hint game.state GotHint)
+
+                    Nothing ->
+                        ( model, Cmd.none )
 
         GotHint (Ok hint) ->
-            whenPending model ( { model | pending = False, hint = Just hint }, Cmd.none )
+            if model.pending then
+                ( { model | pending = False, hint = Just hint }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         GotHint (Err error) ->
-            whenPending model ( failed error model, Cmd.none )
+            if model.pending then
+                ( failed error model, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         SolveRequested ->
-            case playingGame model of
-                Just game ->
-                    whenIdle model (startRequest model (Api.solve game.state GotSolution))
+            if model.phase /= PlayingPhase || model.pending then
+                ( model, Cmd.none )
 
-                Nothing ->
-                    ( model, Cmd.none )
+            else
+                case playingGame model of
+                    Just game ->
+                        startRequest model (Api.solve game.state GotSolution)
+
+                    Nothing ->
+                        ( model, Cmd.none )
 
         GotSolution (Ok actions) ->
-            whenPending model ( { model | pending = False, solution = Just actions }, Cmd.none )
+            if model.pending then
+                ( { model | pending = False, solution = Just actions }, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         GotSolution (Err error) ->
-            whenPending model ( failed error model, Cmd.none )
+            if model.pending then
+                ( failed error model, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         Restart ->
-            whenIdle model (restart model)
+            if model.pending || model.phase == Animating then
+                ( model, Cmd.none )
+
+            else
+                restart model
 
         ErrorDismissed ->
             ( { model | error = Nothing }, Cmd.none )
 
         ThemeToggled dark ->
-            -- A troca de cores em si é feita pelo CSS do daisyUI. Aqui só
-            -- guardamos o estado do checkbox para a `view` continuar
-            -- desenhando-o marcado ou desmarcado corretamente.
             ( { model | darkTheme = dark }, Cmd.none )
 
 
@@ -261,7 +377,14 @@ startRequest model cmd =
 
 failed : Api.Error -> Model -> Model
 failed error model =
-    { model | pending = False, error = Just error }
+    { model
+        | pending = False
+        , phase = case model.phase of
+            Stopped -> Stopped
+            ChoosingDecree -> PlayingPhase
+            _ -> model.phase
+        , error = Just error
+    }
 
 
 {-| A partida atual, se ela ainda está em andamento (dica e solução só fazem
@@ -290,7 +413,11 @@ choosePuzzle id model =
         Loaded entries ->
             case List.filter (\entry -> entry.id == id) entries of
                 entry :: _ ->
-                    ( clearTurn { model | current = Just { id = id, initial = entry.game, game = entry.game } }
+                    ( clearTurn
+                        { model
+                            | current = Just { id = id, initial = entry.game, game = entry.game }
+                            , phase = phaseForGame entry.game
+                        }
                     , Cmd.none
                     )
 
@@ -307,7 +434,11 @@ restart : Model -> ( Model, Cmd Msg )
 restart model =
     case model.current of
         Just current ->
-            ( clearTurn { model | current = Just { current | game = current.initial } }
+            ( clearTurn
+                { model
+                    | current = Just { current | game = current.initial }
+                    , phase = phaseForGame current.initial
+                }
             , Cmd.none
             )
 
@@ -328,7 +459,11 @@ receiveMove result model =
                 , pending = False
                 , hint = Nothing
                 , solution = Nothing
-                , events = events
+                , events = []
+                , eventQueue = events
+                , selected = Nothing
+                , decreeChoice = Nothing
+                , phase = if List.isEmpty events then phaseForGame game else Animating
                 , error = Nothing
               }
             , Cmd.none
@@ -338,11 +473,56 @@ receiveMove result model =
             ( failed error model, Cmd.none )
 
 
-{-| Esquece o que pertencia ao turno anterior: dica, solução, eventos e erro.
--}
+phaseForGame : Game -> Phase
+phaseForGame game =
+    case game.state.status of
+        Playing ->
+            PlayingPhase
+
+        Won ->
+            WonPhase
+
+        Lost ->
+            LostPhase
+
+
+advanceEvent : Model -> ( Model, Cmd Msg )
+advanceEvent model =
+    case model.eventQueue of
+        event :: remaining ->
+            let
+                events =
+                    model.events ++ [ event ]
+
+                phase =
+                    if List.isEmpty remaining then
+                        case model.current of
+                            Just current ->
+                                phaseForGame current.game
+
+                            Nothing ->
+                                Stopped
+
+                    else
+                        Animating
+            in
+            ( { model | events = events, eventQueue = remaining, phase = phase }, Cmd.none )
+
+        [] ->
+            ( { model | phase = Maybe.map (.game >> phaseForGame) model.current |> Maybe.withDefault Stopped }, Cmd.none )
+
+
 clearTurn : Model -> Model
 clearTurn model =
-    { model | hint = Nothing, solution = Nothing, events = [], error = Nothing }
+    { model
+        | hint = Nothing
+        , solution = Nothing
+        , events = []
+        , eventQueue = []
+        , selected = Nothing
+        , decreeChoice = Nothing
+        , error = Nothing
+    }
 
 
 
@@ -365,7 +545,7 @@ view model =
             ]
         , main_ [ class "app-main" ]
             [ div [ class "app-container game" ]
-                [ View.board (Maybe.map .game model.current) model.events
+                [ viewBoardArea model
                 , aside [ class "side-panel" ] (viewPanel model)
                 ]
             ]
@@ -374,14 +554,6 @@ view model =
         ]
 
 
-{-| Botão sol/lua para trocar entre os temas claro e escuro.
-
-É o componente `theme-controller` do daisyUI: um checkbox cujo `value` é o
-nome do tema. Quando está marcado, o CSS aplica o tema `dark`. O `<label>`
-envolve o checkbox, então clicar em qualquer parte dele (no ícone, por
-exemplo) marca ou desmarca a caixa.
-
--}
 viewThemeToggle : Model -> Html Msg
 viewThemeToggle model =
     label [ class "theme-toggle", attribute "aria-label" "Alternar tema claro/escuro" ]
@@ -390,14 +562,141 @@ viewThemeToggle model =
             , class "theme-controller"
             , value "dark"
             , checked model.darkTheme
-
-            -- `onCheck` entrega o novo estado (True/False) do checkbox.
             , onCheck ThemeToggled
             ]
             []
         , span [ class "swap-off" ] [ text "☀" ]
         , span [ class "swap-on" ] [ text "☾" ]
         ]
+
+
+viewBoardArea : Model -> Html Msg
+viewBoardArea model =
+    case model.current of
+        Just { game } ->
+            div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
+                (List.map (viewCell model game) Castle.allPositions)
+
+        Nothing ->
+            div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
+
+
+viewCell : Model -> Game -> Position -> Html Msg
+viewCell model game position =
+    let
+        piece =
+            Castle.pieceAt game.state position
+
+        threatened =
+            Castle.isThreatened game position
+
+        selectable =
+            model.phase == PlayingPhase && not model.pending
+
+        selected =
+            model.selected == Just position
+    in
+    div
+        [ class "cell"
+        , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
+        , classList
+            [ ( "cell--threatened", threatened )
+            , ( "cell--selected", selected )
+            ]
+        , if selectable then
+            onClick (CellSelected position)
+
+          else
+            attribute "aria-disabled" "true"
+        , attribute "role" "button"
+        , attribute "aria-label" (cellLabel position piece threatened)
+        ]
+        (Maybe.map viewPiece piece |> Maybe.withDefault [])
+
+
+pieceClass : Piece -> String
+pieceClass piece =
+    case piece of
+        KnightPiece ->
+            "cell--knight"
+
+        ExitPiece ->
+            "cell--exit"
+
+        WallPiece _ ->
+            "cell--wall"
+
+        ArcherPiece _ ->
+            "cell--archer"
+
+
+viewPiece : Piece -> List (Html Msg)
+viewPiece piece =
+    case piece of
+        KnightPiece ->
+            [ text "C" ]
+
+        ExitPiece ->
+            [ text "S" ]
+
+        WallPiece direction ->
+            [ text "M", viewDirection direction ]
+
+        ArcherPiece direction ->
+            [ text "A", viewDirection direction ]
+
+
+viewDirection : Direction -> Html Msg
+viewDirection direction =
+    span [ class "cell-direction" ] [ text (directionArrow direction) ]
+
+
+directionArrow : Direction -> String
+directionArrow direction =
+    case direction of
+        Up ->
+            "↑"
+
+        Down ->
+            "↓"
+
+        Left ->
+            "←"
+
+        Right ->
+            "→"
+
+
+cellLabel : Position -> Maybe Piece -> Bool -> String
+cellLabel position piece threatened =
+    "Linha "
+        ++ String.fromInt (Castle.row position + 1)
+        ++ ", coluna "
+        ++ String.fromInt (Castle.col position + 1)
+        ++ ": "
+        ++ (Maybe.map pieceName piece |> Maybe.withDefault "vazia")
+        ++ (if threatened then
+                ", ameaçada"
+
+            else
+                ""
+           )
+
+
+pieceName : Piece -> String
+pieceName piece =
+    case piece of
+        KnightPiece ->
+            "cavaleiro"
+
+        ExitPiece ->
+            "saída"
+
+        WallPiece direction ->
+            "muralha, direção " ++ String.toLower (Castle.directionLabel direction)
+
+        ArcherPiece direction ->
+            "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
 
 
 
@@ -446,15 +745,12 @@ viewPuzzleOption model entry =
     button
         [ class "puzzle-option"
         , classList [ ( "puzzle-option--active", Maybe.map .id model.current == Just entry.id ) ]
-        , disabled model.pending
+        , disabled (model.pending || model.phase == Animating)
         , onClick (PuzzleChosen entry.id)
         ]
         [ text ("Puzzle " ++ String.fromInt entry.id) ]
 
 
-{-| Erro dismissível ou, se não houver, o aviso de que o servidor está
-trabalhando. Casamos padrões numa tupla para tratar duas condições de uma vez.
--}
 viewMessages : Model -> Html Msg
 viewMessages model =
     case ( model.error, model.pending ) of
@@ -478,20 +774,123 @@ viewGamePanel : Model -> Current -> List (Html Msg)
 viewGamePanel model { game } =
     let
         playing =
-            game.state.status == Playing
+            model.phase == PlayingPhase && not model.pending
     in
-    [ View.outcome game model.events
-    , View.status game model.events
+    [ viewOutcome game model.events
+    , viewStatus game
     , span [ class "panel-label" ] [ text "Jogadas" ]
-    , View.actions { locked = model.pending || not playing, onAction = ActionChosen } game.actions
+    , div [ class "actions" ]
+        (List.map (viewAction (not playing)) game.actions)
+    , viewDecreeControls model game
     , span [ class "panel-label" ] [ text "Ajuda" ]
     , viewHelp model playing
     ]
         ++ List.filterMap identity
-            [ Maybe.map View.hint model.hint
-            , Maybe.map View.solution model.solution
-            , View.events model.events
+            [ Maybe.map viewHint model.hint
+            , Maybe.map viewSolution model.solution
+            , viewEvents model.events
             ]
+
+
+viewOutcome : Game -> List Event -> Html Msg
+viewOutcome game events =
+    case game.state.status of
+        Playing ->
+            text ""
+
+        Won ->
+            div [ class "message message--success" ] [ text "Vitória! O cavaleiro chegou à saída." ]
+
+        Lost ->
+            div [ class "message message--error" ]
+                [ text
+                    (case lossReason events of
+                        Just reason ->
+                            "Derrota. " ++ Castle.lossReasonLabel reason ++ "."
+
+                        Nothing ->
+                            "Derrota."
+                    )
+                ]
+
+
+lossReason : List Event -> Maybe LossReason
+lossReason events =
+    events
+        |> List.filterMap
+            (\event ->
+                case event of
+                    GameLost reason ->
+                        Just reason
+
+                    _ ->
+                        Nothing
+            )
+        |> List.head
+
+
+viewStatus : Game -> Html Msg
+viewStatus game =
+    div [ class "status" ]
+        [ span [ class "status-turn" ]
+            [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
+        , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
+        , span [] [ text ("Decretos em vigor: " ++ Castle.decreesLabel game.state.decrees ++ ".") ]
+        ]
+
+
+viewAction : Bool -> Action -> Html Msg
+viewAction locked action =
+    button
+        [ class "action-button"
+        , disabled locked
+        , onClick (ActionChosen action)
+        ]
+        [ text (Castle.actionLabel action) ]
+
+
+viewDecreeControls : Model -> Game -> Html Msg
+viewDecreeControls model game =
+    let
+        rewriteAvailable =
+            List.any
+                (\action ->
+                    case action of
+                        Rewrite _ ->
+                            True
+
+                        _ ->
+                            False
+                )
+                game.actions
+
+        choices =
+            [ WallDecree Block, WallDecree Reflect, PushDecree Single, PushDecree Double ]
+                |> List.filter (\decree -> Castle.isLegal game (Rewrite decree))
+    in
+    div [ class "decree-controls" ]
+        (if model.phase == ChoosingDecree then
+            List.map
+                (\decree ->
+                    button
+                        [ class "action-button"
+                        , disabled model.pending
+                        , onClick (DecreeChosen decree)
+                        ]
+                        [ text (Castle.decreeLabel decree) ]
+                )
+                choices
+                ++ [ button [ class "action-button", onClick DecreeSelectionCancelled ] [ text "Cancelar" ] ]
+
+         else
+            [ button
+                [ class "action-button"
+                , disabled (model.pending || not rewriteAvailable || model.phase /= PlayingPhase)
+                , onClick DecreeSelectionRequested
+                ]
+                [ text "Escolher decreto" ]
+            ]
+        )
 
 
 {-| Dica e solução só valem com a partida em andamento. Reiniciar continua
@@ -514,8 +913,50 @@ viewHelp model playing =
             [ text "Solução" ]
         , button
             [ class "action-button action-button--reset"
-            , disabled model.pending
+            , disabled (model.pending || model.phase == Animating)
             , onClick Restart
             ]
             [ text "Reiniciar" ]
         ]
+
+
+viewHint : Api.Hint -> Html Msg
+viewHint hint =
+    div [ class "note" ]
+        [ span [ class "panel-label" ] [ text "Dica" ]
+        , p [] [ text (Castle.actionLabel hint.action ++ ". " ++ hint.reason) ]
+        ]
+
+
+viewSolution : List Action -> Html Msg
+viewSolution actions =
+    div [ class "note" ]
+        [ span [ class "panel-label" ]
+            [ text ("Solução (" ++ String.fromInt (List.length actions) ++ " jogadas)") ]
+        , ol [ class "solution-list" ]
+            (List.map (\action -> li [] [ text (Castle.actionLabel action) ]) actions)
+        ]
+
+
+viewEvents : List Event -> Maybe (Html Msg)
+viewEvents events =
+    if List.isEmpty events then
+        Nothing
+
+    else
+        Just
+            (div [ class "note" ]
+                [ span [ class "panel-label" ] [ text "Último turno" ]
+                , ul [ class "event-log" ]
+                    (List.map (\event -> li [] [ text (Castle.eventLabel event) ]) events)
+                ]
+            )
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    if model.phase == Animating then
+        Time.every 350 AnimationTick
+
+    else
+        Sub.none

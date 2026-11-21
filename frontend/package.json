@@ -19,5 +19,9 @@
     "tailwindcss": "^4.3.3",
     "vite": "^8.3.1",
     "vite-plugin-elm": "^3.0.1"
+  },
+  "allowScripts": {
+    "elm@0.19.2-0": true,
+    "elm-format@0.8.8": true
   }
 }
