@@ -147,6 +147,17 @@ button.pad-key:disabled {
   opacity: 0.45;
 }
 
+button.action-button:focus-visible,
+button.puzzle-option:focus-visible,
+button.pad-key:focus-visible {
+  outline: 3px solid var(--c-gold-2);
+  outline-offset: 3px;
+}
+
+.actions--help {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
 /* Dourado para o que é destaque: fase escolhida, dica e solução. */
 button.puzzle-option--active,
 button.action-button--hint,
