@@ -1,0 +1,409 @@
+/* ==========================================================================
+   style-castelo.css: pele medieval do Castelo Inquieto.
+
+   Este arquivo é carregado DEPOIS do style.css (veja main.js) e só
+   sobrescreve a aparência. O Elm não muda: os nomes de classe são os mesmos
+   de sempre ("board", "cell", "piece--knight", "action-button"...).
+
+   O que ele faz:
+     1. troca as peças (letras e fichas) pelos sprites de public/sprites;
+     2. põe o tabuleiro dentro de um cenário (castelo, gramado, chão de pedra);
+     3. deixa painéis, botões e título com cara de jogo de fantasia;
+     4. estiliza os pips de turno e a cruz direcional (View.pad).
+
+   Para voltar ao visual anterior, basta tirar o import deste arquivo.
+   ========================================================================== */
+
+
+/* ---------- 1. Paleta ----------
+   Valores do tema claro em :root; o tema escuro redefine os mesmos nomes.
+   O prefixo --c- evita choque com as variáveis do style.css. */
+
+:root {
+  --c-ink: #1b1424;
+  --c-gold-1: #fff3a8;
+  --c-gold-2: #e2b232;
+  --c-gold-3: #a77a12;
+  --c-danger: #ff5a52;
+
+  --c-page-1: #fff6dc;
+  --c-page-2: #e6d5a8;
+  --c-panel: #f3e7c6;
+  --c-panel-edge: color-mix(in oklch, var(--c-gold-3) 55%, transparent);
+  --c-text: #2a1f10;
+  --c-muted: #6b5a3e;
+  --c-btn-1: #efe1b6;
+  --c-btn-2: #d8c58f;
+  --c-btn-3: #b79d5f;
+  --c-btn-text: #2a1a00;
+
+  --c-font: Georgia, "Times New Roman", serif;
+}
+
+[data-theme="dark"] {
+  --c-page-1: #2c2540;
+  --c-page-2: #171420;
+  --c-panel: #241f33;
+  --c-panel-edge: color-mix(in oklch, var(--c-gold-2) 40%, transparent);
+  --c-text: #efe8d8;
+  --c-muted: #a99fbd;
+  --c-btn-1: #4a4266;
+  --c-btn-2: #342e4a;
+  --c-btn-3: #231e33;
+  --c-btn-text: #efe8d8;
+}
+
+
+/* ---------- 2. Página e título ---------- */
+
+body {
+  background: radial-gradient(ellipse at 50% 0, var(--c-page-1), var(--c-page-2) 65%) fixed;
+  color: var(--c-text);
+  font-family: var(--c-font);
+}
+
+/* Título dourado com contorno, como nas telas de jogo. */
+header h1 {
+  font-family: var(--c-font);
+  font-variant: small-caps;
+  letter-spacing: 0.25em;
+  background: linear-gradient(var(--c-gold-1), var(--c-gold-2) 55%, var(--c-gold-3));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-stroke: 1.5px var(--c-ink);
+  filter: drop-shadow(0 3px 0 var(--c-ink));
+}
+
+
+/* ---------- 3. Painéis ----------
+   Mesma moldura para tudo que é "cartão": dica, solução, último turno,
+   turnos e decretos. A moldura é uma borda escura mais um filete dourado por
+   dentro, e uma sombra dura embaixo que dá a sensação de relevo. */
+
+.note,
+.turn-status,
+.decree {
+  background: var(--c-panel);
+  color: var(--c-text);
+  border: 2px solid var(--c-ink);
+  border-radius: 10px;
+  box-shadow: 0 4px 0 var(--c-ink), inset 0 0 0 2px var(--c-panel-edge);
+}
+
+.turn-status {
+  padding: 0.75rem 1rem;
+}
+
+.turn-status-title {
+  font-variant: small-caps;
+  letter-spacing: 0.1em;
+}
+
+.panel-label,
+.decree-title {
+  color: var(--c-muted);
+}
+
+.message {
+  border: 2px solid var(--c-ink);
+  box-shadow: 0 4px 0 var(--c-ink);
+  font-style: italic;
+}
+
+
+/* ---------- 4. Botões ---------- */
+
+button.action-button,
+button.puzzle-option,
+button.pad-key {
+  font-family: var(--c-font);
+  font-weight: 700;
+  color: var(--c-btn-text);
+  border: 2px solid var(--c-ink);
+  border-radius: 7px;
+  background: linear-gradient(var(--c-btn-1), var(--c-btn-2) 55%, var(--c-btn-3));
+  box-shadow: 0 4px 0 var(--c-ink), inset 0 1px 0 rgb(255 255 255 / 0.25);
+  transition: transform 0.08s, filter 0.12s;
+}
+
+button.action-button:hover:not(:disabled),
+button.puzzle-option:hover:not(:disabled),
+button.pad-key:hover:not(:disabled) {
+  filter: brightness(1.1);
+  transform: translateY(-1px);
+}
+
+button.action-button:active:not(:disabled),
+button.puzzle-option:active:not(:disabled),
+button.pad-key:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow: none;
+}
+
+button.action-button:disabled,
+button.puzzle-option:disabled,
+button.pad-key:disabled {
+  opacity: 0.45;
+}
+
+/* Dourado para o que é destaque: fase escolhida, dica e solução. */
+button.puzzle-option--active,
+button.action-button--hint,
+button.action-button--solve {
+  color: #2a1a00;
+  background: linear-gradient(var(--c-gold-1), var(--c-gold-2) 55%, var(--c-gold-3));
+}
+
+
+/* ---------- 5. Pips de turno ----------
+   Uma bolinha por turno do limite; as já gastas ficam douradas. */
+
+.pips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.pip {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--c-ink);
+  background: radial-gradient(circle at 35% 30%, #777, #1f1b2a);
+}
+
+.pip--on {
+  background: radial-gradient(circle at 35% 30%, var(--c-gold-1), var(--c-gold-2) 55%, var(--c-gold-3));
+}
+
+
+/* ---------- 6. Tabuleiro dentro do cenário ----------
+   O quadro (`.board-frame`) é o cenário inteiro: a imagem do castelo ocupa
+   tudo, e o tabuleiro fica no meio, com 12% de margem de cada lado. */
+
+.board-area .board-frame {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 12%;
+  overflow: hidden;
+  border: 4px solid var(--c-ink);
+  border-radius: 18px;
+  background: #3c6e34 url("/sprites/scene.svg") center / 100% 100% no-repeat;
+  box-shadow: 0 10px 0 var(--c-ink), 0 18px 28px rgb(0 0 0 / 0.35);
+}
+
+.board-area .board-frame > .board {
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  border: 3px solid var(--c-ink);
+  border-radius: 0;
+  background: url("/sprites/ground.svg") center / 100% 100% no-repeat;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.55);
+}
+
+.board .cell {
+  background-color: transparent;
+  border-color: rgb(0 0 0 / 0.15);
+}
+
+/* Casa ameaçada: listras vermelhas que pulsam. */
+.board .cell--threatened {
+  background-image: repeating-linear-gradient(
+    135deg,
+    color-mix(in oklch, var(--c-danger) 55%, transparent) 0 5px,
+    transparent 5px 12px
+  );
+  box-shadow: inset 0 0 0 4px color-mix(in oklch, var(--c-danger) 75%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .board .cell--threatened {
+    animation: castle-pulse 1.2s ease-in-out infinite;
+  }
+
+  .board .piece--knight,
+  .board .piece--archer:not(.piece--removed) {
+    animation: castle-bob 2.4s ease-in-out infinite;
+  }
+
+  /* Quem acabou de chegar já tem a animação de deslize (piece-slide, no
+     style.css); a respiração só continua depois que ela termina. */
+  .board .piece--arrived {
+    animation: piece-slide 0.45s ease-out both, castle-bob 2.4s ease-in-out 0.45s infinite;
+  }
+}
+
+@keyframes castle-pulse {
+  50% {
+    box-shadow: inset 0 0 0 4px color-mix(in oklch, var(--c-danger) 30%, transparent);
+  }
+}
+
+@keyframes castle-bob {
+  50% {
+    translate: 0 -2px;
+  }
+}
+
+
+/* ---------- 7. Peças como sprites ----------
+   Cada peça já é um <span class="piece piece--...">. Aqui o texto some e o
+   sprite entra como imagem de fundo. A mesma regra vale para a legenda.
+
+   A direção vem do filho `.arrow--up` (etc.) que o View.elm já escreve:
+   o seletor :has() escolhe o sprite certo sem precisar de classe nova. A
+   cor da muralha depende do decreto; o View.elm põe `board--reflect` no
+   tabuleiro quando as muralhas refletem. */
+
+:is(.board, .legend-swatch) .piece--knight,
+:is(.board, .legend-swatch) .piece--exit,
+:is(.board, .legend-swatch) .piece--wall,
+:is(.board, .legend-swatch) .piece--archer {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background-color: transparent;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
+  color: transparent;
+  font-size: 0;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
+}
+
+/* O portal em arco do style.css fica no lugar do sprite da porta. */
+:is(.board, .legend-swatch) .piece--exit::after {
+  content: none;
+}
+
+/* As setas viram parte do sprite. */
+:is(.board, .legend-swatch) .piece .arrow {
+  display: none;
+}
+
+:is(.board, .legend-swatch) .piece--knight {
+  background-image: url("/sprites/knight.svg");
+}
+
+:is(.board, .legend-swatch) .piece--exit {
+  background-image: url("/sprites/door.svg");
+}
+
+/* Arqueiro: um sprite por direção (e `down` para a cópia que some). */
+:is(.board, .legend-swatch) .piece--archer {
+  background-image: url("/sprites/archer-down.svg");
+}
+:is(.board, .legend-swatch) .piece--archer:has(.arrow--up) {
+  background-image: url("/sprites/archer-up.svg");
+}
+:is(.board, .legend-swatch) .piece--archer:has(.arrow--down) {
+  background-image: url("/sprites/archer-down.svg");
+}
+:is(.board, .legend-swatch) .piece--archer:has(.arrow--left) {
+  background-image: url("/sprites/archer-left.svg");
+}
+:is(.board, .legend-swatch) .piece--archer:has(.arrow--right) {
+  background-image: url("/sprites/archer-right.svg");
+}
+
+.board .piece--removed {
+  filter: grayscale(1) drop-shadow(0 2px 0 rgb(0 0 0 / 0.35));
+}
+
+/* Muralha: direção x efeito do decreto (bloqueia ou reflete). */
+:is(.board, .legend-swatch) .piece--wall:has(.arrow--up) {
+  background-image: url("/sprites/wall-up-blocks.svg");
+}
+:is(.board, .legend-swatch) .piece--wall:has(.arrow--down) {
+  background-image: url("/sprites/wall-down-blocks.svg");
+}
+:is(.board, .legend-swatch) .piece--wall:has(.arrow--left) {
+  background-image: url("/sprites/wall-left-blocks.svg");
+}
+:is(.board, .legend-swatch) .piece--wall:has(.arrow--right) {
+  background-image: url("/sprites/wall-right-blocks.svg");
+}
+
+.board--reflect .piece--wall:has(.arrow--up) {
+  background-image: url("/sprites/wall-up-reflects.svg");
+}
+.board--reflect .piece--wall:has(.arrow--down) {
+  background-image: url("/sprites/wall-down-reflects.svg");
+}
+.board--reflect .piece--wall:has(.arrow--left) {
+  background-image: url("/sprites/wall-left-reflects.svg");
+}
+.board--reflect .piece--wall:has(.arrow--right) {
+  background-image: url("/sprites/wall-right-reflects.svg");
+}
+
+
+/* ---------- 8. Selo de vitória e derrota ---------- */
+
+.board-banner {
+  font-family: var(--c-font);
+  font-variant: small-caps;
+  letter-spacing: 0.08em;
+  border: 3px solid var(--c-ink);
+  box-shadow: 0 6px 0 var(--c-ink);
+}
+
+.board-banner--won {
+  background: linear-gradient(var(--c-gold-1), var(--c-gold-2) 55%, var(--c-gold-3));
+  color: #2a1a00;
+}
+
+.board-banner--lost {
+  background: linear-gradient(#ff8f7c, #d03b2d 55%, #85201a);
+  color: #fff;
+}
+
+
+/* ---------- 9. Cruz direcional (View.pad) ---------- */
+
+.pad-area {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem;
+  background: var(--c-panel);
+  border: 2px solid var(--c-ink);
+  border-radius: 12px;
+  box-shadow: 0 5px 0 var(--c-ink), inset 0 0 0 2px var(--c-panel-edge);
+}
+
+.pad {
+  display: grid;
+  grid-template-columns: repeat(3, 3.4rem);
+  grid-auto-rows: 3.4rem;
+  gap: 6px;
+}
+
+.pad-key {
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.pad-key--wait {
+  font-size: 0.75rem;
+  color: #fff3d6;
+  background: linear-gradient(#b6773a, #7a4a22 55%, #4f2e12);
+}
+
+.pad-push {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  width: 100%;
+}
+
+button.pad-key--push {
+  min-height: 2.25rem;
+  font-size: 0.85rem;
+}

@@ -5,6 +5,7 @@
 //   style-simples.css  visual minimalista, quase só com @apply do Tailwind;
 //                      um ponto de partida mais fácil de entender e modificar
 import "./style.css";
+import "./style-castelo.css";
 // import "./style-simples.css";
 
 // O vite-plugin-elm permite importar um módulo Elm como se fosse JS: ele
