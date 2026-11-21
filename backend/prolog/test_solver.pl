@@ -39,27 +39,20 @@ test(solutions_win) :-
              state_status(Final, won) )).
 
 %   A busca iterativa devolve a solução MAIS CURTA.
-test(courtyard_takes_5, true(Length == 5)) :-
+test(push_phase_takes_4, true(Length == 4)) :-
     puzzle(1, State),
     solve(State, Actions),
     length(Actions, Length).
 
-%   O caminho direto teria 10 passos; as muralhas obrigam a gastar 13.
-test(guards_take_13, true(Length == 13)) :-
+test(tower_phase_takes_6, true(Length == 6)) :-
     puzzle(2, State),
     solve(State, Actions),
     length(Actions, Length).
 
-test(gate_takes_10, true(Length == 10)) :-
+test(mirrored_phase_takes_4, true(Length == 4)) :-
     puzzle(3, State),
     solve(State, Actions),
     length(Actions, Length).
-
-%   No portão, é preciso esperar a brecha chegar.
-test(gate_needs_waiting) :-
-    puzzle(3, State),
-    solve(State, Actions),
-    memberchk(wait, Actions).
 
 test(solution_fits_the_turn_limit) :-
     forall(puzzle(_, State),
@@ -73,9 +66,9 @@ test(exit_next_door, true(Actions == [step(right)])) :-
     solve(State, Actions).
 
 %   A busca parte de qualquer estado em andamento, não só do inicial.
-test(solves_from_the_middle_of_a_game, true(Length == 4)) :-
+test(solves_from_the_middle_of_a_game, true(Length == 3)) :-
     puzzle(1, State0),
-    move(State0, step(right), State),
+    move(State0, push(right), State),
     solve(State, Actions),
     length(Actions, Length).
 
