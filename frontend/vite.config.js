@@ -6,6 +6,9 @@ import tailwindcss from "@tailwindcss/vite"; // gera o CSS do Tailwind/daisyUI
 export default defineConfig({
   plugins: [elm(), tailwindcss()],
   server: {
+    host: "0.0.0.0",
+    port: 5173,
+    strictPort: true,
     // Toda requisição para /api/... é repassada ao backend FastAPI. Assim o
     // frontend e o backend parecem estar no mesmo endereço, e não precisamos
     // configurar CORS.
