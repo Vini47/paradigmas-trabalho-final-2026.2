@@ -357,14 +357,16 @@ event_dict(arrow_fired(From, Path), _{type: arrow_fired, from: FromDict, path: P
 
 
 /* =========================================================================
-   5. PUZZLES BÁSICOS
+   5. PUZZLES
    =========================================================================
 
-   Puzzles só com muralhas, usados para testar a movimentação e a busca.
-   Os puzzles com arqueiros entram junto com as regras do tactics.pl.
+   Os puzzles 1 a 3 só têm muralhas e testam a movimentação e a busca. Os
+   puzzles 4 e 5 trazem arqueiros e só se resolvem com as regras do
+   tactics.pl: o 4 exige reescrever um decreto e o 5 exige empurrar.
 
-   Legenda dos desenhos: C cavaleiro, S saída, M muralha (a seta indica a
-   direção inicial), . casa vazia.
+   Legenda dos desenhos: C cavaleiro, S saída, M muralha, A arqueiro (a
+   seta indica a direção inicial da muralha ou para onde o arqueiro
+   atira), . casa vazia.
 */
 
 %!  puzzle(?Id, -State) is nondet.
@@ -412,3 +414,42 @@ puzzle(3, State) :-
               [wall(2-0, right), wall(2-1, right), wall(2-2, right),
                wall(2-3, right), wall(2-4, right)],
               [], 14, State).
+
+%   4. Espelho: o arqueiro do alto atira ao longo da linha 0 e ameaça a
+%      saída. O de baixo atira contra uma muralha presa entre ele e a
+%      borda; com o decreto "block" a flecha para ali. Reescrevendo as
+%      muralhas para "reflect", essa flecha vira para cima, sobe a coluna 1
+%      e elimina o arqueiro do alto. A menor solução tem 11 jogadas, uma
+%      delas a reescrita.
+%
+%        . A> . . . S
+%        . . . . . .
+%        . . . . . .
+%        . . . . . .
+%        <M <A . . . .
+%        C . . . . .
+puzzle(4, State) :-
+    new_state(5-0, 0-5,
+              [wall(4-0, left)],
+              [archer(0-1, right), archer(4-1, left)],
+              14, State).
+
+%   5. Escudo: muralhas presas fecham a linha 2, e a única brecha está
+%      ocupada por um arqueiro que atira para cima. No alto, outro arqueiro
+%      ameaça a linha 0 e a saída. Empurrar o arqueiro da brecha abre a
+%      passagem; empurrá-lo de novo o leva para a linha 0, onde ele vira
+%      escudo, porque uma flecha para no primeiro arqueiro que encontra. A
+%      menor solução tem 12 jogadas, duas delas empurrões.
+%
+%        A> . . . . S
+%        . . . . . .
+%        <M <M A^ M> M> M>
+%        . . . . . .
+%        . . . . . .
+%        C . . . . .
+puzzle(5, State) :-
+    new_state(5-0, 0-5,
+              [wall(2-0, left), wall(2-1, left), wall(2-3, right),
+               wall(2-4, right), wall(2-5, right)],
+              [archer(0-0, right), archer(2-2, up)],
+              14, State).

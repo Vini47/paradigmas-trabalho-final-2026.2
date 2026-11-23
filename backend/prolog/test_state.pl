@@ -79,7 +79,7 @@ test(decree_options) :-
     findall(Type-Effect, decree_option(Type, Effect), Options),
     Options == [wall-block, wall-reflect, push-single, push-double].
 
-test(three_basic_puzzles, true(Ids == [1, 2, 3])) :-
+test(five_manual_puzzles, true(Ids == [1, 2, 3, 4, 5])) :-
     findall(Id, puzzle(Id, _), Ids).
 
 test(puzzles_start_in_play) :-

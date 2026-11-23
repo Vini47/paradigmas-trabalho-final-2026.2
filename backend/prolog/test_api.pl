@@ -172,7 +172,7 @@ test(puzzles_listed_by_id) :-
     findall(Id, member(_{id: Id, game: _}, Puzzles), Ids),
     findall(Id, puzzle(Id, _), Expected),
     Ids == Expected,
-    Ids == [1, 2, 3],
+    Ids == [1, 2, 3, 4, 5],
     plain(Puzzles).
 
 test(puzzles_carry_their_game) :-

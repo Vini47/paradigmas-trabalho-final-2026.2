@@ -11,6 +11,7 @@
 
 :- use_module(state).
 :- use_module(engine).
+:- use_module(tactics).
 :- use_module(solver).
 :- use_module(library(plunit)).
 :- use_module(library(lists)).
@@ -22,6 +23,26 @@ replay(State0, [Action | Actions], State) :-
     move(State0, Action, State1),
     replay(State1, Actions, State).
 
+%   replay_events(+State0, +Actions, -Events): como replay/3, mas devolve
+%   todos os eventos da partida, em ordem.
+replay_events(_, [], []).
+replay_events(State0, [Action | Actions], Events) :-
+    move(State0, Action, State1, Events1),
+    replay_events(State1, Actions, Events2),
+    append(Events1, Events2, Events).
+
+%   wins_without(+Kind, +State): dá para vencer State sem nunca usar uma
+%   ação do tipo Kind (rewrite, push...). É o winnable/1 do solver.pl com
+%   um filtro, usado só para provar que um puzzle EXIGE uma mecânica. O
+%   tabling evita refazer estados repetidos, como no solver.
+:- table wins_without/2.
+wins_without(_Kind, State) :-
+    state_status(State, won).
+wins_without(Kind, State) :-
+    move(State, Action, Next),
+    \+ functor(Action, Kind, _),
+    wins_without(Kind, Next).
+
 %   Uma linha inteira de muralhas é uma barreira fixa: o cavaleiro, na
 %   linha 5, nunca alcança a saída, na linha 0.
 walled_off(Limit, State) :-
@@ -31,7 +52,7 @@ walled_off(Limit, State) :-
 
 :- begin_tests(solve).
 
-%   A solução de cada puzzle básico, reaplicada, vence a partida.
+%   A solução de cada puzzle, reaplicada, vence a partida.
 test(solutions_win) :-
     forall(puzzle(_, State),
            ( solve(State, Actions),
@@ -60,6 +81,43 @@ test(gate_needs_waiting) :-
     puzzle(3, State),
     solve(State, Actions),
     memberchk(wait, Actions).
+
+test(mirror_takes_11, true(Length == 11)) :-
+    puzzle(4, State),
+    solve(State, Actions),
+    length(Actions, Length).
+
+%   No espelho, a flecha refletida elimina o arqueiro que guarda a saída.
+test(mirror_reflects_an_arrow_onto_the_guard) :-
+    puzzle(4, State),
+    once(threatened(State, 0-5)),
+    solve(State, Actions),
+    memberchk(rewrite(wall-reflect), Actions),
+    replay_events(State, Actions, Events),
+    memberchk(archer_removed(0-1), Events).
+
+test(mirror_needs_a_rewrite, fail) :-
+    puzzle(4, State),
+    wins_without(rewrite, State).
+
+test(shield_takes_12, true(Length == 12)) :-
+    puzzle(5, State),
+    solve(State, Actions),
+    length(Actions, Length).
+
+%   No escudo, o arqueiro empurrado para a linha 0 protege a saída.
+test(shield_pushes_the_archer_in_front_of_the_exit) :-
+    puzzle(5, State),
+    once(threatened(State, 0-5)),
+    solve(State, Actions),
+    memberchk(push(up), Actions),
+    replay(State, Actions, Final),
+    state_archers(Final, Archers),
+    memberchk(archer(0-2, up), Archers).
+
+test(shield_needs_a_push, fail) :-
+    puzzle(5, State),
+    wins_without(push, State).
 
 test(solution_fits_the_turn_limit) :-
     forall(puzzle(_, State),

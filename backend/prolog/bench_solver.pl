@@ -23,6 +23,10 @@ bench_case('puzzle 2 (guardas)', State) :-
     puzzle(2, State).
 bench_case('puzzle 3 (portao)', State) :-
     puzzle(3, State).
+bench_case('puzzle 4 (espelho)', State) :-
+    puzzle(4, State).
+bench_case('puzzle 5 (escudo)', State) :-
+    puzzle(5, State).
 bench_case('tabuleiro vazio, limite 10', State) :-
     new_state(5-0, 0-5, [], [], 10, State).
 bench_case('barreira fixa, limite 12', State) :-
