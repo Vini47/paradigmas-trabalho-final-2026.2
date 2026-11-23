@@ -28,6 +28,20 @@ walled_off(Limit, State) :-
     findall(wall(2-Col, right), between(0, 5, Col), Row),
     new_state(5-0, 0-0, Row, [], Limit, State).
 
+%   Copiados de bench_solver.pl: os puzzles do jogo têm soluções curtas, e
+%   estes dois exercitam o que elas não alcançam. Em guards_state a menor
+%   solução tem 13 jogadas (a busca iterativa e o tabling mais fundos); em
+%   gate_state é preciso esperar a brecha da muralha chegar.
+guards_state(State) :-
+    new_state(5-0, 0-5,
+              [wall(4-0, up), wall(5-1, right), wall(1-5, down), wall(0-4, left)],
+              [], 16, State).
+
+gate_state(State) :-
+    new_state(5-0, 0-0,
+              [wall(2-0, right), wall(2-1, right), wall(2-2, right),
+               wall(2-3, right), wall(2-4, right)],
+              [], 14, State).
 
 :- begin_tests(solve).
 
@@ -39,27 +53,44 @@ test(solutions_win) :-
              state_status(Final, won) )).
 
 %   A busca iterativa devolve a solução MAIS CURTA.
-test(courtyard_takes_5, true(Length == 5)) :-
+test(push_phase_takes_4, true(Length == 4)) :-
     puzzle(1, State),
+    solve(State, Actions),
+    length(Actions, Length).
+
+test(tower_phase_takes_6, true(Length == 6)) :-
+    puzzle(2, State),
+    solve(State, Actions),
+    length(Actions, Length).
+
+test(mirrored_phase_takes_4, true(Length == 4)) :-
+    puzzle(3, State),
     solve(State, Actions),
     length(Actions, Length).
 
 %   O caminho direto teria 10 passos; as muralhas obrigam a gastar 13.
 test(guards_take_13, true(Length == 13)) :-
-    puzzle(2, State),
+    guards_state(State),
     solve(State, Actions),
     length(Actions, Length).
 
 test(gate_takes_10, true(Length == 10)) :-
-    puzzle(3, State),
+    gate_state(State),
     solve(State, Actions),
     length(Actions, Length).
 
 %   No portão, é preciso esperar a brecha chegar.
 test(gate_needs_waiting) :-
-    puzzle(3, State),
+    gate_state(State),
     solve(State, Actions),
     memberchk(wait, Actions).
+
+test(deep_solutions_win) :-
+    forall(member(Make, [guards_state, gate_state]),
+           ( call(Make, State),
+             solve(State, Actions),
+             replay(State, Actions, Final),
+             state_status(Final, won) )).
 
 test(solution_fits_the_turn_limit) :-
     forall(puzzle(_, State),
@@ -73,9 +104,9 @@ test(exit_next_door, true(Actions == [step(right)])) :-
     solve(State, Actions).
 
 %   A busca parte de qualquer estado em andamento, não só do inicial.
-test(solves_from_the_middle_of_a_game, true(Length == 4)) :-
+test(solves_from_the_middle_of_a_game, true(Length == 3)) :-
     puzzle(1, State0),
-    move(State0, step(right), State),
+    move(State0, push(right), State),
     solve(State, Actions),
     length(Actions, Length).
 

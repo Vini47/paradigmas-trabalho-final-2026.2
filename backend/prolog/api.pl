@@ -92,13 +92,13 @@ action_dicts(State, Dicts) :-
 
 %!  api_puzzles(-Puzzles) is det.
 %
-%   Puzzles é a lista de _{id, game}, um por puzzle/2, em ordem de id.
+%   Puzzles é a lista de _{id, name, game}, um por fase, em ordem de id.
 api_puzzles(Puzzles) :-
-    findall(Id-State, puzzle(Id, State), Pairs),
+    findall(Id-phase(Name, State), puzzle(Id, Name, State), Pairs),
     keysort(Pairs, Sorted),
     maplist(puzzle_dict, Sorted, Puzzles).
 
-puzzle_dict(Id-State, _{id: Id, game: Game}) :-
+puzzle_dict(Id-phase(Name, State), _{id: Id, name: Name, game: Game}) :-
     game_dict(State, Game).
 
 /* =========================================================================

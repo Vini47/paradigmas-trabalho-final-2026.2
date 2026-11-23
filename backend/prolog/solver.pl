@@ -48,7 +48,10 @@
 */
 
 :- module(solver,
-          [ solve/2     % +State, -Actions
+          [ solve/2,                % +State, -Actions
+            turns_left/2,           % +State, -Turns
+            with_turns_left/3,      % +State0, +Turns, -State
+            rebase/2                % +State0, -State
           ]).
 
 :- use_module(state).

@@ -39,6 +39,11 @@ def test_list_puzzles():
     assert response.status_code == 200
     puzzles = response.json()
     assert [p["id"] for p in puzzles] == [1, 2, 3]
+    assert [p["name"] for p in puzzles] == [
+        "O Empurrão Decisivo",
+        "O Decreto da Torre",
+        "O Corredor Espelhado",
+    ]
     assert set(puzzles[0]["game"]) == {"state", "threats", "actions"}
 
 
@@ -61,20 +66,20 @@ def test_play_puzzle_1_until_won():
 
 def test_rejections():
     state = puzzle(1)["state"]
-    step_right = {"type": "step", "direction": "right"}
+    push_right = {"type": "push", "direction": "right"}
 
     # Estado malformado.
-    assert_rejected(client.post("/api/move", json={"state": {}, "action": step_right}))
-    # Jogada ilegal: o cavaleiro está na borda esquerda.
-    left = {"type": "step", "direction": "left"}
-    assert_rejected(client.post("/api/move", json={"state": state, "action": left}))
+    assert_rejected(client.post("/api/move", json={"state": {}, "action": push_right}))
+    # Jogada ilegal: o arqueiro bloqueia a casa à direita.
+    step_right = {"type": "step", "direction": "right"}
+    assert_rejected(client.post("/api/move", json={"state": state, "action": step_right}))
     # Jogada depois de a partida terminar.
     actions = client.post("/api/solve", json={"state": state}).json()["actions"]
     final = state
     for action in actions:
         body = client.post("/api/move", json={"state": final, "action": action}).json()
         final = body["game"]["state"]
-    response = client.post("/api/move", json={"state": final, "action": step_right})
+    response = client.post("/api/move", json={"state": final, "action": push_right})
     assert_rejected(response)
     assert response.json()["detail"] == "A partida já terminou."
     # Busca sem solução dentro do limite de turnos.
@@ -89,7 +94,7 @@ def test_hint_shape():
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {"action", "reason"}
-    assert body["action"] == {"type": "step", "direction": "right"}
+    assert body["action"] == {"type": "push", "direction": "right"}
     assert isinstance(body["reason"], str) and body["reason"]
 
 
@@ -164,8 +169,8 @@ def test_elm_fixtures_match_api():
     assert fixtures["puzzleEntryJson"] == entry
 
     state = entry["game"]["state"]
-    step_right = {"type": "step", "direction": "right"}
-    move = client.post("/api/move", json={"state": state, "action": step_right})
+    push_right = {"type": "push", "direction": "right"}
+    move = client.post("/api/move", json={"state": state, "action": push_right})
     assert fixtures["moveResultJson"] == move.json()
 
     solution = client.post("/api/solve", json={"state": state})
@@ -181,8 +186,7 @@ def test_elm_fixtures_match_api():
 def archer_state(knight_col: int) -> dict:
     """Arqueiro em (0,0) atirando para baixo: a coluna 0 inteira fica ameaçada.
 
-    Nenhum puzzle de puzzle/2 tem arqueiros ainda, então este estado é a
-    única forma de exercitar ameaças e a derrota por flecha pela API.
+    Estado montado à mão para isolar ameaças e a derrota por flecha na API.
     """
     return {
         "knight": {"row": 5, "col": knight_col},

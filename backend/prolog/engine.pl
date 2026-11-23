@@ -24,7 +24,7 @@
     COMO TESTAR NO TERMINAL
     -----------------------
         $ swipl backend/prolog/engine.pl
-        ?- puzzle(1, S), move(S, step(right), S2, Events).
+        ?- puzzle(1, S), move(S, push(right), S2, Events).
         ?- puzzle(1, S), move(S, Action, _).        % ; mostra a próxima
 */
 

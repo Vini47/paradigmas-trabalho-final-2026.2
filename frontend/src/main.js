@@ -5,6 +5,7 @@
 //   style-simples.css  visual minimalista, quase só com @apply do Tailwind;
 //                      um ponto de partida mais fácil de entender e modificar
 import "./style.css";
+import "./style-castelo.css";
 // import "./style-simples.css";
 
 // O vite-plugin-elm permite importar um módulo Elm como se fosse JS: ele
@@ -22,6 +23,25 @@ const darkTheme = savedTheme ? savedTheme === "dark" : systemIsDark;
 Elm.Main.init({
   node: document.getElementById("app"),
   flags: { darkTheme },
+});
+
+// Setas e Espaço são atalhos do jogo (src/Keys.elm), mas o navegador também
+// rola a página com elas. O Elm recebe as teclas por Browser.Events.onKeyDown,
+// que não consegue cancelar esse comportamento; por isso o cancelamento fica
+// aqui. Os filtros repetem os de Keys.toCommand: fora de campos de
+// formulário, sem Ctrl/Cmd/Alt, e o Espaço continua clicando o botão em foco.
+const SCROLL_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "]);
+const FORM_FIELDS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+window.addEventListener("keydown", (event) => {
+  const tag = event.target.tagName;
+  const isShortcut =
+    SCROLL_KEYS.has(event.key) &&
+    !FORM_FIELDS.has(tag) &&
+    !(event.ctrlKey || event.metaKey || event.altKey) &&
+    !(event.key === " " && tag === "BUTTON");
+  if (isShortcut) {
+    event.preventDefault();
+  }
 });
 
 // Guarda a escolha quando o botão de tema muda. Ouvimos o evento no

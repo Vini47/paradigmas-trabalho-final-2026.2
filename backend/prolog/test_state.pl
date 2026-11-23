@@ -82,6 +82,10 @@ test(decree_options) :-
 test(three_basic_puzzles, true(Ids == [1, 2, 3])) :-
     findall(Id, puzzle(Id, _), Ids).
 
+test(three_named_phases,
+     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado'])) :-
+    findall(Name, puzzle(_, Name, _), Names).
+
 test(puzzles_start_in_play) :-
     forall(puzzle(_, State),
            ( state_status(State, playing), state_turn(State, 0) )).
