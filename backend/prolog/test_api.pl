@@ -77,7 +77,7 @@ slow_state(State) :-
            Walls),
     new_state(5-0, 0-0, Walls, [], 40, State).
 
-%   Puzzle 2 com limite curto: a menor solução tem 13 jogadas.
+%   Fase 2 com limite curto: a menor solução tem 6 jogadas.
 short_limit_state(State) :-
     puzzle(2, State0),
     set_limit(State0, 5, State).

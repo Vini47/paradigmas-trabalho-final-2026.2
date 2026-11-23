@@ -52,7 +52,7 @@ def test_following_hints_wins_a_guarded_exit():
 
 
 def test_waiting_until_the_limit_loses_the_game():
-    # Puzzle 1 tem limite de 8 turnos. Esperar em todos eles perde a partida,
+    # A fase 1 tem limite de 4 turnos. Esperar em todos eles perde a partida,
     # e só o último turno traz o evento de derrota.
     state = client.get("/api/puzzles").json()[0]["game"]["state"]
     for turn in range(1, state["limit"] + 1):
