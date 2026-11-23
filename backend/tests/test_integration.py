@@ -67,7 +67,7 @@ def test_waiting_until_the_limit_loses_the_game():
     assert body["game"]["actions"] == []
 
 
-@pytest.mark.parametrize("puzzle_id", [1, 2, 3])
+@pytest.mark.parametrize("puzzle_id", [1, 2, 3, 4, 5])
 def test_every_offered_action_is_accepted(puzzle_id):
     # A tela desenha um botão para cada ação de `game.actions`. Nenhum desses
     # botões pode levar a um 422.
@@ -76,3 +76,40 @@ def test_every_offered_action_is_accepted(puzzle_id):
     assert game["actions"]
     for action in game["actions"]:
         move(game["state"], action)
+
+
+def play_solution(puzzle_id: int) -> tuple[dict, list[dict]]:
+    """Pede /api/solve para o puzzle e joga o plano por /api/move.
+
+    Devolve o estado final e todos os eventos da partida, em ordem.
+    """
+    puzzles = client.get("/api/puzzles").json()
+    state = next(p["game"]["state"] for p in puzzles if p["id"] == puzzle_id)
+    plan = client.post("/api/solve", json={"state": state})
+    assert plan.status_code == 200, plan.json()
+    events = []
+    for action in plan.json()["actions"]:
+        body = move(state, action)
+        state = body["game"]["state"]
+        events += body["events"]
+    return state, events
+
+
+def test_puzzle_4_is_won_by_rewriting_a_decree():
+    # Espelho: com as muralhas refletindo, a flecha de baixo sobe a coluna 1
+    # e elimina o arqueiro que guarda a saída.
+    state, events = play_solution(4)
+    assert state["status"] == "won"
+    assert {"type": "decree_rewritten", "decree": {"type": "wall", "effect": "reflect"}} in events
+    assert {"type": "archer_removed", "at": {"row": 0, "col": 1}} in events
+    assert state["decrees"]["wall"] == "reflect"
+
+
+def test_puzzle_5_is_won_by_pushing_an_archer():
+    # Escudo: o arqueiro da brecha é empurrado duas vezes e termina na
+    # linha 0, entre o outro arqueiro e a saída.
+    state, events = play_solution(5)
+    assert state["status"] == "won"
+    pushes = [e for e in events if e["type"] == "archer_pushed"]
+    assert pushes[-1]["to"] == {"row": 0, "col": 2}
+    assert {"row": 0, "col": 2, "direction": "up"} in state["archers"]

@@ -38,7 +38,7 @@ def test_list_puzzles():
     response = client.get("/api/puzzles")
     assert response.status_code == 200
     puzzles = response.json()
-    assert [p["id"] for p in puzzles] == [1, 2, 3]
+    assert [p["id"] for p in puzzles] == [1, 2, 3, 4, 5]
     assert set(puzzles[0]["game"]) == {"state", "threats", "actions"}
 
 
@@ -181,8 +181,8 @@ def test_elm_fixtures_match_api():
 def archer_state(knight_col: int) -> dict:
     """Arqueiro em (0,0) atirando para baixo: a coluna 0 inteira fica ameaçada.
 
-    Nenhum puzzle de puzzle/2 tem arqueiros ainda, então este estado é a
-    única forma de exercitar ameaças e a derrota por flecha pela API.
+    Os puzzles 4 e 5 também têm arqueiros, mas este estado tem só um, sem
+    muralhas: assim as ameaças e a derrota por flecha ficam isoladas.
     """
     return {
         "knight": {"row": 5, "col": knight_col},
