@@ -92,12 +92,20 @@ type Remote a
     | Failed Api.Error
 
 
+{-| De onde veio a partida: um dos puzzles feitos à mão (pelo número) ou o
+gerador do Prolog (pela semente, que repete o mesmo puzzle).
+-}
+type Origin
+    = Manual Int
+    | Generated Int
+
+
 {-| A partida em andamento. `initial` é a partida como veio da lista de
-puzzles (para reiniciar sem pedir nada ao servidor); `game` é a última
-partida que o servidor devolveu.
+puzzles ou do gerador (para reiniciar sem pedir nada ao servidor); `game` é
+a última partida que o servidor devolveu.
 -}
 type alias Current =
-    { id : Int
+    { origin : Origin
     , initial : Game
     , game : Game
     }
@@ -164,6 +172,8 @@ type Msg
     = GotPuzzles (Result Api.Error (List Api.PuzzleEntry))
     | PuzzlesRetryRequested
     | PuzzleChosen Int
+    | GenerateRequested
+    | GotGenerated (Result Api.Error Api.GeneratedPuzzle)
     | CellSelected Position
     | ActionChosen Action
     | DecreeChosen Decree
@@ -181,8 +191,8 @@ type Msg
 
 
 {-| Há no máximo UMA requisição de jogo em voo (`pending`). Enquanto ela não
-volta, os pedidos do jogador (jogar, dica, solução, trocar de puzzle,
-reiniciar) são IGNORADOS aqui no `update`, e não só desabilitados na `view`:
+volta, os pedidos do jogador (jogar, dica, solução, trocar de puzzle, gerar
+um puzzle, reiniciar) são IGNORADOS aqui no `update`, e não só desabilitados na `view`:
 assim uma resposta atrasada nunca sobrescreve uma partida reiniciada ou
 trocada, e a dica ou a solução sempre correspondem ao estado em que foram
 pedidas. Só `ErrorDismissed` e `ThemeToggled` continuam valendo, e as
@@ -211,6 +221,34 @@ update msg model =
 
             else
                 choosePuzzle id model
+
+        GenerateRequested ->
+            if model.pending || model.phase == Animating then
+                ( model, Cmd.none )
+
+            else
+                startRequest model (Api.generate Nothing GotGenerated)
+
+        GotGenerated (Ok generated) ->
+            if model.pending then
+                ( clearTurn
+                    { model
+                        | current = Just { origin = Generated generated.seed, initial = generated.game, game = generated.game }
+                        , phase = phaseForGame generated.game
+                        , pending = False
+                    }
+                , Cmd.none
+                )
+
+            else
+                ( model, Cmd.none )
+
+        GotGenerated (Err error) ->
+            if model.pending then
+                ( failed error model, Cmd.none )
+
+            else
+                ( model, Cmd.none )
 
         CellSelected pos ->
             if model.phase == PlayingPhase && not model.pending then
@@ -415,7 +453,7 @@ choosePuzzle id model =
                 entry :: _ ->
                     ( clearTurn
                         { model
-                            | current = Just { id = id, initial = entry.game, game = entry.game }
+                            | current = Just { origin = Manual id, initial = entry.game, game = entry.game }
                             , phase = phaseForGame entry.game
                         }
                     , Cmd.none
@@ -707,6 +745,7 @@ viewPanel : Model -> List (Html Msg)
 viewPanel model =
     [ span [ class "panel-label" ] [ text "Puzzles" ]
     , viewPuzzles model
+    , viewGeneratedSeed model
     , div [ class "message-area" ] [ viewMessages model ]
     ]
         ++ (case model.current of
@@ -737,18 +776,53 @@ viewPuzzles model =
             div [ class "message" ] [ text "O servidor não tem nenhum puzzle." ]
 
         Loaded entries ->
-            div [ class "puzzle-list" ] (List.map (viewPuzzleOption model) entries)
+            div [ class "puzzle-list" ]
+                (List.map (viewPuzzleOption model) entries ++ [ viewGenerateOption model ])
 
 
 viewPuzzleOption : Model -> Api.PuzzleEntry -> Html Msg
 viewPuzzleOption model entry =
     button
         [ class "puzzle-option"
-        , classList [ ( "puzzle-option--active", Maybe.map .id model.current == Just entry.id ) ]
+        , classList [ ( "puzzle-option--active", Maybe.map .origin model.current == Just (Manual entry.id) ) ]
         , disabled (model.pending || model.phase == Animating)
         , onClick (PuzzleChosen entry.id)
         ]
         [ text ("Puzzle " ++ String.fromInt entry.id) ]
+
+
+{-| Pede um puzzle novo ao gerador do Prolog. Fica ativo enquanto a partida
+for de um puzzle gerado; clicar de novo sorteia outro.
+-}
+viewGenerateOption : Model -> Html Msg
+viewGenerateOption model =
+    button
+        [ class "puzzle-option"
+        , classList [ ( "puzzle-option--active", generatedSeed model /= Nothing ) ]
+        , disabled (model.pending || model.phase == Animating)
+        , onClick GenerateRequested
+        ]
+        [ text "Puzzle aleatório" ]
+
+
+generatedSeed : Model -> Maybe Int
+generatedSeed model =
+    case Maybe.map .origin model.current of
+        Just (Generated seed) ->
+            Just seed
+
+        _ ->
+            Nothing
+
+
+viewGeneratedSeed : Model -> Html Msg
+viewGeneratedSeed model =
+    case generatedSeed model of
+        Just seed ->
+            p [] [ text ("Puzzle gerado pelo Prolog com a semente " ++ String.fromInt seed ++ ".") ]
+
+        Nothing ->
+            text ""
 
 
 viewMessages : Model -> Html Msg
