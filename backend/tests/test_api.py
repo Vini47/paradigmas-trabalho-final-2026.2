@@ -128,6 +128,7 @@ def test_elm_fixtures_match_api():
         "moveResultJson",
         "solutionJson",
         "hintJson",
+        "generatedPuzzleJson",
     } | move_pairs
 
     # Jogadas com arqueiros, ameaças e todos os tipos de evento: a fixture
@@ -176,6 +177,9 @@ def test_elm_fixtures_match_api():
     hint = client.post("/api/hint", json={"state": state}).json()
     assert fixtures["hintJson"]["action"] == hint["action"]
     assert set(fixtures["hintJson"]) == set(hint)
+
+    generated = client.get("/api/generate", params={"seed": 1})
+    assert fixtures["generatedPuzzleJson"] == generated.json()
 
 
 def archer_state(knight_col: int) -> dict:
@@ -226,7 +230,7 @@ def test_archer_threats_and_loss():
 
 
 def test_elm_timeout_exceeds_prolog_search_limit():
-    """O timeout do Elm em solve/hint fica acima do teto da busca no Prolog.
+    """O timeout do Elm em solve/hint/generate fica acima do teto da busca no Prolog.
 
     Se ficasse abaixo, o Elm desistiria antes e mostraria um Timeout genérico
     em vez da mensagem "A busca demorou demais." vinda do servidor.
@@ -235,9 +239,9 @@ def test_elm_timeout_exceeds_prolog_search_limit():
     api_pl = (root / "backend" / "prolog" / "api.pl").read_text()
     api_elm = (root / "frontend" / "src" / "Api.elm").read_text()
     prolog_seconds = int(re.search(r"^default_search_seconds\((\d+)\)\.", api_pl, re.MULTILINE)[1])
-    for route in ("solve", "hint"):
-        # O primeiro `timeout = N` depois de `route state toMsg =` é o dela.
-        match = re.search(rf"^{route} state toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
+    for route, argument in (("solve", "state"), ("hint", "state"), ("generate", "seed")):
+        # O primeiro `timeout = N` depois de `route arg toMsg =` é o dela.
+        match = re.search(rf"^{route} {argument} toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
         assert match, f"timeout de {route} não encontrado em Api.elm"
         assert int(match[1]) > prolog_seconds * 1000, route
 

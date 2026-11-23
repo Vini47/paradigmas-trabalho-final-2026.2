@@ -1,5 +1,6 @@
 module Api exposing
     ( Error(..)
+    , GeneratedPuzzle
     , Hint
     , MoveResult
     , PuzzleEntry
@@ -11,6 +12,8 @@ module Api exposing
     , fromResponse
     , gameDecoder
     , gameStateDecoder
+    , generate
+    , generatedPuzzleDecoder
     , hint
     , hintDecoder
     , move
@@ -70,6 +73,15 @@ import Json.Encode as Encode
 -}
 type alias PuzzleEntry =
     { id : Int
+    , game : Game
+    }
+
+
+{-| Um puzzle sorteado pelo `generate/2` do Prolog. Pedir a mesma `seed` de
+novo devolve o mesmo puzzle.
+-}
+type alias GeneratedPuzzle =
+    { seed : Int
     , game : Game
     }
 
@@ -202,6 +214,28 @@ hint state toMsg =
         }
 
 
+{-| Pede um puzzle novo ao gerador. Com `Just seed`, repete o puzzle daquela
+semente; com `Nothing`, o Prolog sorteia a semente. Cada tabuleiro sorteado
+passa pelo solver, então o timeout é o mesmo de `solve` e `hint`.
+-}
+generate : Maybe Int -> (Result Error GeneratedPuzzle -> msg) -> Cmd msg
+generate seed toMsg =
+    request
+        { method = "GET"
+        , url =
+            case seed of
+                Just n ->
+                    "/api/generate?seed=" ++ String.fromInt n
+
+                Nothing ->
+                    "/api/generate"
+        , body = Http.emptyBody
+        , timeout = 15000
+        , decoder = generatedPuzzleDecoder
+        , toMsg = toMsg
+        }
+
+
 request :
     { method : String
     , url : String
@@ -282,6 +316,15 @@ puzzleEntryDecoder : Decoder PuzzleEntry
 puzzleEntryDecoder =
     Decode.map2 PuzzleEntry
         (Decode.field "id" Decode.int)
+        (Decode.field "game" gameDecoder)
+
+
+{-| Lê `{"seed": 42, "game": {...}}` da rota `/api/generate`.
+-}
+generatedPuzzleDecoder : Decoder GeneratedPuzzle
+generatedPuzzleDecoder =
+    Decode.map2 GeneratedPuzzle
+        (Decode.field "seed" Decode.int)
         (Decode.field "game" gameDecoder)
 
 
