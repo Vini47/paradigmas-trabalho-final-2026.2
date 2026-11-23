@@ -1,3 +1,5 @@
+:- encoding(utf8).
+
 /*  bench_solver.pl: Mede o comportamento de solve/2.
 
     Para rodar:
@@ -17,12 +19,13 @@
 :- use_module(solver).
 
 %!  bench_case(?Name, -State) is nondet.
-bench_case('puzzle 1 (patio)', State) :-
-    puzzle(1, State).
-bench_case('puzzle 2 (guardas)', State) :-
-    puzzle(2, State).
-bench_case('puzzle 3 (portao)', State) :-
-    puzzle(3, State).
+bench_case(Name, State) :-
+    puzzle(Id, Phase, State),
+    format(atom(Name), 'fase ~d (~w)', [Id, Phase]).
+bench_case('guardas (busca funda)', State) :-
+    guards_state(State).
+bench_case('portão (exige espera)', State) :-
+    gate_state(State).
 bench_case('tabuleiro vazio, limite 10', State) :-
     new_state(5-0, 0-5, [], [], 10, State).
 bench_case('barreira fixa, limite 12', State) :-
@@ -38,6 +41,23 @@ bench_case('barreira + 2 muralhas, limite 40', State) :-
 bench_case('barreira + 4 muralhas, limite 40', State) :-
     barrier([wall(4-1, right), wall(3-4, up), wall(5-3, left), wall(3-0, down)],
             40, State).
+
+%   Guardas: duas muralhas cercam o cavaleiro e duas cercam a saída. O
+%   caminho direto teria 10 passos, mas elas o fecham; a menor solução tem
+%   13 jogadas, com uma espera e um passo para trás.
+guards_state(State) :-
+    new_state(5-0, 0-5,
+              [wall(4-0, up), wall(5-1, right), wall(1-5, down), wall(0-4, left)],
+              [], 16, State).
+
+%   Portão: cinco muralhas fecham a linha 2 e deixam uma única brecha, que
+%   anda para a esquerda a cada dois turnos. A saída está a 5 passos, mas é
+%   preciso esperar a brecha: a menor solução tem 10 jogadas.
+gate_state(State) :-
+    new_state(5-0, 0-0,
+              [wall(2-0, right), wall(2-1, right), wall(2-2, right),
+               wall(2-3, right), wall(2-4, right)],
+              [], 14, State).
 
 %   Uma linha inteira de muralhas separa o cavaleiro da saída para sempre.
 barrier(ExtraWalls, Limit, State) :-
