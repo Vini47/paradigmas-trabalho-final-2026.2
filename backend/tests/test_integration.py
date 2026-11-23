@@ -113,3 +113,19 @@ def test_puzzle_5_is_won_by_pushing_an_archer():
     pushes = [e for e in events if e["type"] == "archer_pushed"]
     assert pushes[-1]["to"] == {"row": 0, "col": 2}
     assert {"row": 0, "col": 2, "direction": "up"} in state["archers"]
+
+
+@pytest.mark.parametrize("seed", [1, 2])
+def test_generated_puzzle_is_won_by_following_hints(seed):
+    # O gerador promete que o puzzle tem solução. Aqui a promessa é
+    # conferida como a tela jogaria: dica, jogada, dica, jogada...
+    game = client.get("/api/generate", params={"seed": seed}).json()["game"]
+    state = game["state"]
+    for _ in range(state["limit"]):
+        hint = client.post("/api/hint", json={"state": state})
+        assert hint.status_code == 200, hint.json()
+        body = move(state, hint.json()["action"])
+        state = body["game"]["state"]
+        if state["status"] != "playing":
+            break
+    assert state["status"] == "won"

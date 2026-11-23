@@ -106,7 +106,7 @@ def test_messages_cover_every_api_error():
     source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text()
     section = source.split("ERROS", 1)[1].split("FORMA DA RESPOSTA", 1)[0]
     api_errors = set(re.findall(r"^\s{8}([a-z_]+)\s", section, re.MULTILINE))
-    assert len(api_errors) == 6, api_errors
+    assert len(api_errors) == 8, api_errors
     assert set(MESSAGES) == api_errors
     assert all(text.endswith(".") for text in MESSAGES.values())
 
@@ -240,3 +240,26 @@ def test_elm_timeout_exceeds_prolog_search_limit():
         match = re.search(rf"^{route} state toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
         assert match, f"timeout de {route} não encontrado em Api.elm"
         assert int(match[1]) > prolog_seconds * 1000, route
+
+
+def test_generate_with_a_seed():
+    response = client.get("/api/generate", params={"seed": 1})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["seed"] == 1
+    assert set(body["game"]) == {"state", "threats", "actions"}
+    assert body["game"]["state"]["turn"] == 0
+    assert body["game"]["state"]["status"] == "playing"
+    # A mesma semente devolve o mesmo puzzle.
+    assert client.get("/api/generate", params={"seed": 1}).json() == body
+
+
+def test_generate_without_a_seed_reports_the_one_it_used():
+    body = client.get("/api/generate").json()
+    assert isinstance(body["seed"], int)
+    again = client.get("/api/generate", params={"seed": body["seed"]}).json()
+    assert again == body
+
+
+def test_generate_rejects_a_non_integer_seed():
+    assert_rejected(client.get("/api/generate", params={"seed": "abc"}))

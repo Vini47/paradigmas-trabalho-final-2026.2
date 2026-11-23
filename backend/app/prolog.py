@@ -65,3 +65,10 @@ def solve(state: dict) -> dict:
 
 def hint(state: dict) -> dict:
     return _result("api:api_hint(_State, Result)", {"_State": state})
+
+
+def generate(seed: int | None) -> dict:
+    # Sem semente, o próprio Prolog sorteia uma (api_generate/1).
+    if seed is None:
+        return _result("api:api_generate(Result)")
+    return _result("api:api_generate(_Seed, Result)", {"_Seed": seed})

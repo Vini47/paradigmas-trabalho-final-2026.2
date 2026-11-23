@@ -40,6 +40,8 @@ MESSAGES = {
     "game_over": "A partida já terminou.",
     "unsolvable": "Não há solução a partir deste estado.",
     "search_timeout": "A busca demorou demais.",
+    "invalid_seed": "A semente precisa ser um número inteiro.",
+    "generation_failed": "Não foi possível gerar um puzzle com solução. Tente outra semente.",
 }
 
 
@@ -76,3 +78,10 @@ def solve(request: StateRequest) -> dict:
 @app.post("/api/hint")
 def hint(request: StateRequest) -> dict:
     return prolog.hint(request.state)
+
+
+@app.get("/api/generate")
+def generate(seed: int | None = None) -> dict:
+    # `seed` é opcional na query string: /api/generate?seed=42 repete um
+    # puzzle; sem ela, o Prolog sorteia a semente.
+    return prolog.generate(seed)
