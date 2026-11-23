@@ -14,6 +14,12 @@ Teclas:
   - 1 alterna o decreto das muralhas; 2 alterna o alcance do empurrão
   - Z desfaz o último turno; R reinicia; H pede uma dica
 
+Com Ctrl, Cmd ou Alt apertado nenhuma tecla é atalho: essas combinações são
+do navegador (Alt + ← volta a página, por exemplo).
+
+O `main.js` impede que setas e Espaço rolem a página e repete, para essas
+teclas, os mesmos filtros de `toCommand`: mudando um, mude o outro.
+
 -}
 
 import Castle
@@ -36,25 +42,28 @@ type Command
     | RestartGame
 
 
-{-| A tecla apertada: o nome dela (`event.key`), se Shift estava apertado e a
-tag do elemento em foco (`event.target.tagName`), por exemplo `"BODY"`.
+{-| A tecla apertada: o nome dela (`event.key`), se Shift estava apertado, se
+Ctrl, Cmd ou Alt estava apertado (`modifier`) e a tag do elemento em foco
+(`event.target.tagName`), por exemplo `"BODY"`.
 -}
 type alias KeyPress =
     { key : String
     , shift : Bool
+    , modifier : Bool
     , target : String
     }
 
 
 {-| Traduz a tecla em comando, ou `Nothing` se ela não é um atalho.
 
-Dentro de campos de formulário nenhum atalho vale. O Espaço também não vale
-com um botão em foco, porque nesse caso ele já "clica" o botão.
+Dentro de campos de formulário e com Ctrl, Cmd ou Alt nenhum atalho vale. O
+Espaço também não vale com um botão em foco, porque nesse caso ele já
+"clica" o botão.
 
 -}
 toCommand : Decrees -> KeyPress -> Maybe Command
 toCommand decrees press =
-    if List.member press.target [ "INPUT", "TEXTAREA", "SELECT" ] then
+    if press.modifier || List.member press.target [ "INPUT", "TEXTAREA", "SELECT" ] then
         Nothing
 
     else

@@ -24,7 +24,12 @@ decrees =
 
 press : String -> Bool -> String -> Keys.KeyPress
 press key shift target =
-    { key = key, shift = shift, target = target }
+    { key = key, shift = shift, modifier = False, target = target }
+
+
+withModifier : String -> Keys.KeyPress
+withModifier key =
+    { key = key, shift = False, modifier = True, target = "BODY" }
 
 
 suite : Test
@@ -107,5 +112,12 @@ suite =
                     [ "INPUT", "TEXTAREA", "SELECT" ]
                         |> List.map (\tag -> Keys.toCommand decrees (press "ArrowUp" False tag))
                         |> Expect.equal [ Nothing, Nothing, Nothing ]
+            ]
+        , describe "Ctrl, Cmd e Alt"
+            [ test "nenhum atalho vale com uma tecla modificadora (são do navegador)" <|
+                \_ ->
+                    [ "ArrowLeft", " ", "1", "z", "r", "h" ]
+                        |> List.map (\key -> Keys.toCommand decrees (withModifier key))
+                        |> Expect.equal [ Nothing, Nothing, Nothing, Nothing, Nothing, Nothing ]
             ]
         ]

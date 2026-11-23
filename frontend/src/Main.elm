@@ -844,8 +844,21 @@ subscriptions model =
 
 keyDecoder : Decode.Decoder Msg
 keyDecoder =
-    Decode.map3
-        (\key shift target -> KeyboardShortcut { key = key, shift = shift, target = target })
+    Decode.map4
+        (\key shift modifier target ->
+            KeyboardShortcut { key = key, shift = shift, modifier = modifier, target = target }
+        )
         (Decode.field "key" Decode.string)
         (Decode.field "shiftKey" Decode.bool)
+        modifierDecoder
         (Decode.at [ "target", "tagName" ] Decode.string)
+
+
+{-| Ctrl, Cmd (`metaKey`) ou Alt apertado.
+-}
+modifierDecoder : Decode.Decoder Bool
+modifierDecoder =
+    Decode.map3 (\ctrl meta alt -> ctrl || meta || alt)
+        (Decode.field "ctrlKey" Decode.bool)
+        (Decode.field "metaKey" Decode.bool)
+        (Decode.field "altKey" Decode.bool)
