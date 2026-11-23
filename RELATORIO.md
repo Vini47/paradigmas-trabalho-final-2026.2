@@ -172,6 +172,9 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
 |-----------|-------|-----------|
 | [`resolver(+Entrada, -Saida)`] | [`arquivo.pl:42`] | [...] |
 | [...] | [...] | [...] |
+| `count_solutions(+State, +MaxLength, -Count)` | `backend/prolog/solver.pl:141` | Conta as sequências de ações diferentes, com até `MaxLength` jogadas, que vencem a partida. Usa a mesma recursão de `winnable/1`, somando em vez de parar na primeira, com tabling para contar cada estado uma vez só. |
+| `generate(+Seed, -State)` | `backend/prolog/generator.pl:67` | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas. |
+| `puzzle(4, -State)` e `puzzle(5, -State)` | `backend/prolog/state.pl:431` e `:450` | Espelho: só se vence reescrevendo as muralhas para `reflect`. Escudo: só se vence empurrando um arqueiro. |
 
 ### 5.2 Conceitos do paradigma lógico utilizados
 
@@ -255,6 +258,7 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 | Rota / chamada | Entrada | Saída | Predicado Prolog |
 |----------------|---------|-------|------------------|
 | [`POST /api/...`] | [...] | [...] | [`...`] |
+| `GET /api/generate` | `?seed=N`, opcional | `{seed, game}` | `api_generate/1,2` (`backend/prolog/api.pl:217`), que chama `generate/2` |
 
 ## 8. Testes e validação
 
@@ -265,6 +269,9 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 
 - [O que foi testado e como.]
 - [Casos de borda considerados.]
+- Puzzles 4 e 5 (`test_solver.pl`): tamanho da menor solução, a mecânica usada (reescrita com eliminação do arqueiro; empurrão que deixa o arqueiro na frente da saída) e, com uma busca que proíbe essa mecânica, que sem ela não há solução. `test_integration.py` joga os dois pela API.
+- `count_solutions/3` (`test_solver.pl`): contagens exatas em tabuleiros pequenos, nenhuma solução abaixo do tamanho mínimo de `solve/2`, limite de turnos, partida encerrada e sem solução.
+- `generate/2` (`test_generator.pl`): para várias sementes, o puzzle tem solução dentro do limite, está bem formado, não é trivial e repete com a mesma semente. Pela API, um puzzle gerado é vencido seguindo as dicas.
 
 ## 9. Limitações e problemas conhecidos
 
@@ -275,6 +282,8 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 
 - [Limitação ou bug conhecido, e em que situação acontece.]
 - [O que o grupo faria com mais tempo.]
+- A geração costuma levar de 0,1 s a 3 s, mas uma semente chegou a 6 s nas medições. Se passar de 10 s, a API devolve "A busca demorou demais." e basta pedir outro puzzle. Os tabuleiros gerados são pequenos (até 10 jogadas na solução) para a busca caber nesse tempo.
+- A mesma semente gera o mesmo puzzle só na mesma versão do SWI-Prolog, porque o sorteio depende do gerador aleatório dele.
 
 ## 10. Contribuição de cada integrante
 
