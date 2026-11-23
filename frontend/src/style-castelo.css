@@ -11,7 +11,9 @@
      3. deixa painéis, botões e título com cara de jogo de fantasia;
      4. estiliza os pips de turno e a cruz direcional (View.pad).
 
-   Para voltar ao visual anterior, basta tirar o import deste arquivo.
+   Para voltar ao visual anterior, basta tirar o import deste arquivo: o
+   style.css tem o layout básico de todas as classes, inclusive dos pips e
+   da cruz direcional.
    ========================================================================== */
 
 

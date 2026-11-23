@@ -880,6 +880,38 @@
   .decree-controls {
     @apply grid grid-cols-2 gap-2;
   }
+
+  /* ---------- Pips de turno e cruz direcional (View.turnPips, View.pad) ----------
+     Só o layout: um pip por turno, aceso quando já foi usado, e a cruz 3x3
+     com Andar/Empurrar em cima. O style-castelo.css troca a aparência. */
+
+  .pips {
+    @apply flex flex-wrap gap-1;
+  }
+
+  .pip {
+    @apply size-3 rounded-full border border-base-content/40 bg-base-300;
+  }
+
+  .pip--on {
+    @apply border-primary bg-primary;
+  }
+
+  .pad-area {
+    @apply flex flex-col items-center gap-2;
+  }
+
+  .pad-mode {
+    @apply grid w-full grid-cols-2 gap-2;
+  }
+
+  .pad {
+    @apply grid grid-cols-[repeat(3,3rem)] auto-rows-[3rem] gap-1;
+  }
+
+  .pad-key          { @apply btn h-auto min-h-0 p-0; }
+  .pad-key--wait    { @apply text-xs; }
+  .pad-mode--active { @apply btn-primary; }
 }
 
 /* ==========================================================================

@@ -589,9 +589,10 @@ pad options =
                 ]
                 [ text label ]
 
-        padAction action label ariaLabel =
+        padAction extraClass action label ariaLabel =
             button
                 [ class "pad-key"
+                , class extraClass
                 , disabled (options.locked || not (List.member action options.legal))
                 , onClick (options.onAction action)
                 , attribute "aria-label" ariaLabel
@@ -599,7 +600,7 @@ pad options =
                 [ text label ]
 
         directional direction symbol label =
-            padAction
+            padAction ""
                 (case options.mode of
                     WalkMode ->
                         Step direction
@@ -629,7 +630,7 @@ pad options =
             , directional Up "↑" "Cima"
             , span [] []
             , directional Left "←" "Esquerda"
-            , padAction Wait "Esperar" "Esperar um turno"
+            , padAction "pad-key--wait" Wait "Esperar" "Esperar um turno"
             , directional Right "→" "Direita"
             , span [] []
             , directional Down "↓" "Baixo"
