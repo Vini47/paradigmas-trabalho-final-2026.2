@@ -52,6 +52,18 @@ test(required_family_has_witness_plan) :-
     member(Action, Actions),
     action_kind(Action, step).
 
+test(one_witness_plan_per_kind, true(Length == 1)) :-
+    puzzle(1, _Name, State),
+    findall(Plan, requires(State, step, Plan), Plans),
+    length(Plans, Length).
+
+%   "Indispensável" é relativo aos turnos restantes: com folga, a fase 1
+%   tem um caminho mais longo que dispensa o empurrão.
+test(required_kinds_depend_on_turns_left, true(Kinds == [step])) :-
+    puzzle(1, _Name, State0),
+    set_limit(State0, 8, State),
+    findall(Kind, requires(State, Kind), Kinds).
+
 test(waiting_is_not_indispensable, fail) :-
     shield_puzzle(State),
     requires(State, wait).
