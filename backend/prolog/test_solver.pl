@@ -173,3 +173,69 @@ test(game_already_lost, fail) :-
     solve(Lost, _).
 
 :- end_tests(no_solution).
+
+
+:- begin_tests(count_solutions).
+
+test(exit_next_door, true(Count == 1)) :-
+    new_state(0-4, 0-5, [], [], 5, State),
+    count_solutions(State, 1, Count).
+
+test(zero_moves_count_nothing, true(Count == 0)) :-
+    new_state(0-4, 0-5, [], [], 5, State),
+    count_solutions(State, 0, Count).
+
+%   Duas casas em linha reta: só "direita, direita" chega em 2 jogadas.
+test(straight_line_is_unique, true(Count == 1)) :-
+    new_state(0-3, 0-5, [], [], 5, State),
+    count_solutions(State, 2, Count).
+
+%   Na diagonal, a ordem dos passos muda a sequência: duas soluções.
+test(diagonal_has_two_orders, true(Count == 2)) :-
+    new_state(1-4, 0-5, [], [], 5, State),
+    count_solutions(State, 2, Count).
+
+%   Toda sequência termina na vitória: nada é contado depois dela. Com 3
+%   jogadas, valem "direita" e as 15 sequências de 2 ou 3 jogadas que só
+%   entram na saída na última (o tabuleiro está vazio, então esperar e
+%   reescrever um decreto também são jogadas).
+test(sequences_stop_at_the_win, true(Count == 16)) :-
+    new_state(0-4, 0-5, [], [], 5, State),
+    count_solutions(State, 3, Count).
+
+%   A contagem concorda com solve/2: nenhuma solução abaixo do tamanho
+%   mínimo, pelo menos uma no tamanho mínimo.
+test(agrees_with_solve) :-
+    forall(puzzle(_, State),
+           ( solve(State, Actions),
+             length(Actions, Length),
+             Shorter is Length - 1,
+             count_solutions(State, Shorter, 0),
+             count_solutions(State, Length, Count),
+             Count > 0 )).
+
+%   O pátio tem um único caminho de 5 jogadas.
+test(courtyard_has_one_shortest_solution, true(Count == 1)) :-
+    puzzle(1, State),
+    count_solutions(State, 5, Count).
+
+%   Pedir mais jogadas do que restam não muda nada: o limite da partida vale.
+test(turn_limit_caps_the_length) :-
+    new_state(1-4, 0-5, [], [], 3, State),
+    count_solutions(State, 3, Count),
+    count_solutions(State, 50, Count).
+
+test(walled_off_has_none, true(Count == 0)) :-
+    walled_off(12, State),
+    count_solutions(State, 12, Count).
+
+test(finished_game_has_none, true(Count == 0)) :-
+    new_state(0-4, 0-5, [], [], 5, State0),
+    move(State0, step(right), Won),
+    count_solutions(Won, 5, Count).
+
+test(negative_length_is_an_error, error(type_error(nonneg, -1))) :-
+    puzzle(1, State),
+    count_solutions(State, -1, _).
+
+:- end_tests(count_solutions).
