@@ -159,7 +159,7 @@ Esses percentuais são uma meta de distribuição, não uma medição automátic
 
 ## 3. Como as partes devem se comunicar
 
-Este é o contrato que a API serve hoje. Quem manda nele é o Prolog: a conversão entre termos e JSON fica em `state_dict/2`, `action_dict/2` e `event_dict/2` (`backend/prolog/state.pl`), e as respostas são montadas em `backend/prolog/api.pl`. O Python só repassa o JSON, e o Elm o lê em `frontend/src/Api.elm`. Os exemplos abaixo saíram da API, com o puzzle 1; onde aparece `"..."`, o trecho foi encurtado.
+Este é o contrato que a API serve hoje. Quem manda nele é o Prolog: a conversão entre termos e JSON fica em `state_dict/2`, `action_dict/2` e `event_dict/2` (`backend/prolog/state.pl`), e as respostas são montadas em `backend/prolog/api.pl`. O Python só repassa o JSON, e o Elm o lê em `frontend/src/Api.elm`. Os exemplos abaixo saíram da API, com a fase 1 ("O Empurrão Decisivo"); onde aparece `"..."`, o trecho foi encurtado.
 
 ### 3.1 Formato do estado
 
@@ -167,13 +167,13 @@ Linhas e colunas vão de `0` a `5`, e a linha `0` fica no alto do tabuleiro.
 
 ```json
 {
-  "knight": { "row": 5, "col": 0 },
-  "exit": { "row": 5, "col": 5 },
-  "walls": [{ "row": 5, "col": 3, "direction": "up" }],
-  "archers": [],
+  "knight": { "row": 2, "col": 1 },
+  "exit": { "row": 2, "col": 4 },
+  "walls": [{ "row": 2, "col": 3, "direction": "up" }],
+  "archers": [{ "row": 2, "col": 2, "direction": "up" }],
   "decrees": { "wall": "block", "push": "single" },
   "turn": 0,
-  "limit": 8,
+  "limit": 4,
   "status": "playing"
 }
 ```
@@ -190,12 +190,14 @@ Toda resposta que traz um estado o embrulha num `game`, junto com o que a tela p
 ```json
 {
   "state": { "...": "o estado acima" },
-  "threats": [],
+  "threats": [{ "row": 0, "col": 2 }, { "row": 1, "col": 2 }],
   "actions": [
     { "type": "wait" },
+    { "type": "push", "direction": "right" },
     { "type": "rewrite", "decree": { "type": "push", "effect": "double" } },
     { "type": "rewrite", "decree": { "type": "wall", "effect": "reflect" } },
-    { "type": "step", "direction": "right" },
+    { "type": "step", "direction": "down" },
+    { "type": "step", "direction": "left" },
     { "type": "step", "direction": "up" }
   ]
 }
@@ -216,14 +218,14 @@ Em `rewrite`, o decreto é `wall` (com `block` ou `reflect`) ou `push` (com `sin
 
 ### 3.3 Resposta de uma jogada
 
-`POST /api/move` devolve o `game` depois da jogada e os eventos do turno, na ordem em que aconteceram. Hoje a tela mostra os eventos em ordem; eles serão usados nas animações do turno.
+`POST /api/move` devolve o `game` depois da jogada e os eventos do turno, na ordem em que aconteceram. No exemplo, o cavaleiro empurra para a direita o arqueiro, que bate na muralha e é eliminado; depois a muralha anda. Hoje a tela mostra os eventos em ordem; eles serão usados nas animações do turno.
 
 ```json
 {
   "game": { "...": "o game depois da jogada, no formato acima" },
   "events": [
-    { "type": "knight_moved", "from": { "row": 5, "col": 0 }, "to": { "row": 5, "col": 1 } },
-    { "type": "wall_moved", "from": { "row": 5, "col": 3 }, "to": { "row": 4, "col": 3 } }
+    { "type": "archer_removed", "at": { "row": 2, "col": 2 } },
+    { "type": "wall_moved", "from": { "row": 2, "col": 3 }, "to": { "row": 1, "col": 3 } }
   ]
 }
 ```
@@ -247,12 +249,12 @@ O `status` da partida fica em `game.state.status`.
 
 | Rota | Corpo | Resposta |
 |---|---|---|
-| `GET /api/puzzles` | nenhum | lista de `{id, game}`, um por puzzle de `puzzle/2` |
+| `GET /api/puzzles` | nenhum | lista de `{id, name, game}`, uma por fase de `puzzle/3`, em que `name` é o nome da fase |
 | `POST /api/move` | `{state, action}` | `{game, events}` |
 | `POST /api/solve` | `{state}` | `{actions}`, o plano mais curto a partir desse estado |
 | `POST /api/hint` | `{state}` | `{action, reason}`, a próxima jogada e o motivo, em português |
 
-Toda recusa volta com status 422 e `{"detail": "<mensagem em português>"}`: estado ou ação malformados, jogada ilegal, partida já encerrada, puzzle sem solução ou busca que passou de 10 s. Por exemplo, andar para a esquerda no começo do puzzle 1 devolve `{"detail": "Essa jogada não é permitida neste estado."}`.
+Toda recusa volta com status 422 e `{"detail": "<mensagem em português>"}`: estado ou ação malformados, jogada ilegal, partida já encerrada, puzzle sem solução ou busca que passou de 10 s. Por exemplo, andar para a direita no começo da fase 1 (o arqueiro ocupa a casa) devolve `{"detail": "Essa jogada não é permitida neste estado."}`.
 
 `/api/generate` não existe, porque `generate/2` não foi implementado.
 
