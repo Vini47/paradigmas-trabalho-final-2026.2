@@ -110,7 +110,7 @@ def test_messages_cover_every_api_error():
 
     # Os códigos vêm da seção "ERROS" do cabeçalho de api.pl (uma linha por
     # código, recuada, começando pelo átomo), não de uma lista digitada aqui.
-    source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text()
+    source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text(encoding="utf-8")
     section = source.split("ERROS", 1)[1].split("FORMA DA RESPOSTA", 1)[0]
     api_errors = set(re.findall(r"^\s{8}([a-z_]+)\s", section, re.MULTILINE))
     assert len(api_errors) == 8, api_errors
@@ -126,7 +126,7 @@ def test_elm_fixtures_match_api():
     O Prolog é a autoridade: se algo divergir, corrija o Fixtures.elm.
     """
     source = Path(__file__).parents[2] / "frontend" / "tests" / "Fixtures.elm"
-    blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(), re.DOTALL)
+    blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(encoding="utf-8"), re.DOTALL)
     fixtures = {name: json.loads(text) for name, text in blocks}
     # Conferir os nomes evita que um erro na regex passe sem comparar nada.
     move_pairs = {"pushMoveJson", "waitLossJson", "rewriteMoveJson", "winMoveJson"}
@@ -242,8 +242,8 @@ def test_elm_timeout_exceeds_prolog_search_limit():
     em vez da mensagem "A busca demorou demais." vinda do servidor.
     """
     root = Path(__file__).parents[2]
-    api_pl = (root / "backend" / "prolog" / "api.pl").read_text()
-    api_elm = (root / "frontend" / "src" / "Api.elm").read_text()
+    api_pl = (root / "backend" / "prolog" / "api.pl").read_text(encoding="utf-8")
+    api_elm = (root / "frontend" / "src" / "Api.elm").read_text(encoding="utf-8")
     prolog_seconds = int(re.search(r"^default_search_seconds\((\d+)\)\.", api_pl, re.MULTILINE)[1])
     for route, argument in (("solve", "state"), ("hint", "state"), ("generate", "seed")):
         # O primeiro `timeout = N` depois de `route arg toMsg =` é o dela.
