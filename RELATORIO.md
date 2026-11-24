@@ -296,7 +296,7 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 
 | Integrante | Principais contribuições |
 |------------|--------------------------|
-| Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos (Movimento, Ações especiais, Ajuda) e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar. Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado e `move_shadow/4` com derrota por contato no Prolog (`tactics.pl`, `engine.pl`), o modelo, o decoder e o desenho da sombra no Elm (`Castle.elm`, `Api.elm`, `View.elm`), a fase 6 "A Sombra" e os testes de todas as camadas. |
+| Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos — Movimento, Ações especiais, Ajuda (`8518a13`) — e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar (`fdd6432`). Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado (`78b4882`), `move_shadow/4` com derrota por contato no Prolog (`f4efd5f`), o modelo, o decoder e o desenho da sombra no Elm (`37cd548`), a fase 6 "A Sombra" (`e2cef41`) e a sincronia do README e do RELATORIO com as fases (`173400e`). |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
