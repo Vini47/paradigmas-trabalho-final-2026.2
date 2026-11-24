@@ -4,12 +4,13 @@
     qual é o estado seguinte? A resposta é o predicado move/3 (e move/4,
     que também conta o que aconteceu).
 
-    UM TURNO TEM QUATRO ETAPAS, SEMPRE NESTA ORDEM
-    ----------------------------------------------
+    UM TURNO TEM CINCO ETAPAS, SEMPRE NESTA ORDEM
+    ---------------------------------------------
         1. a ação do jogador é validada e aplicada;
-        2. as muralhas se movem;
-        3. o fogo amigo é resolvido e as ameaças são recalculadas;
-        4. o turno soma 1 e a situação da partida é decidida.
+        2. a sombra espelha a ação do cavaleiro (se o puzzle a usar);
+        3. as muralhas se movem;
+        4. o fogo amigo é resolvido e as ameaças são recalculadas;
+        5. o turno soma 1 e a situação da partida é decidida.
 
     move/4 é literalmente a conjunção dessas etapas. Se qualquer uma falhar
     (por exemplo, a ação é inválida), o move inteiro falha e nada muda.
@@ -58,10 +59,11 @@ move(State, Action, NewState) :-
 move(State0, Action, State, Events) :-
     state_status(State0, playing),
     apply_action(Action, State0, State1, ActionEvents),
-    move_walls(State1, State2, WallEvents),
-    resolve_crossfire(State2, State3, FireEvents),
-    end_turn(State3, State, EndEvents),
-    append([ActionEvents, WallEvents, FireEvents, EndEvents], Events).
+    move_shadow(Action, State1, State2, ShadowEvents),
+    move_walls(State2, State3, WallEvents),
+    resolve_crossfire(State3, State4, FireEvents),
+    end_turn(State4, State, EndEvents),
+    append([ActionEvents, ShadowEvents, WallEvents, FireEvents, EndEvents], Events).
 
 
 /* =========================================================================
@@ -175,9 +177,10 @@ end_turn(State0, State, Events) :-
 %   de prioridade combinada pelo grupo:
 %
 %       1. casa ameaçada: derrota (mesmo que seja a casa da saída);
-%       2. na saída: vitória (mesmo no último turno);
-%       3. turno chegou ao limite: derrota;
-%       4. nenhuma das anteriores: a partida continua.
+%       2. sombra na mesma casa do cavaleiro: derrota por contato;
+%       3. na saída: vitória (mesmo no último turno);
+%       4. turno chegou ao limite: derrota;
+%       5. nenhuma das anteriores: a partida continua.
 %
 %   O corte (!) em cada cláusula faz valer só a PRIMEIRA condição
 %   verdadeira. Sem ele, uma casa ameaçada que também é a saída daria duas
@@ -186,6 +189,10 @@ outcome(State, lost, [Fired, game_lost(threatened)]) :-
     state_knight(State, Knight),
     threatened(State, Knight),
     arrow_event(State, Knight, Fired),
+    !.
+outcome(State, lost, [game_lost(caught)]) :-
+    state_shadow(State, shadow(Pos)),
+    state_knight(State, Pos),
     !.
 outcome(State, won, [game_won]) :-
     state_knight(State, Pos),

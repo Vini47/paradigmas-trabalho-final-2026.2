@@ -110,6 +110,17 @@ test(solves_from_the_middle_of_a_game, true(Length == 3)) :-
     solve(State, Actions),
     length(Actions, Length).
 
+%   A sombra entra na busca sozinha, por fazer parte do estado: aqui o
+%   caminho direto até a saída (dois passos à direita) afasta a sombra, e a
+%   solução vence sem contato.
+test(solves_a_game_with_a_shadow) :-
+    new_state(2-0, 2-2, [], [], 5, State0),
+    set_shadow(State0, shadow(2-5), State),
+    solve(State, Actions),
+    length(Actions, 2),
+    replay(State, Actions, Final),
+    state_status(Final, won).
+
 :- end_tests(solve).
 
 

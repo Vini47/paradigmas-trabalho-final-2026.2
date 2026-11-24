@@ -263,6 +263,61 @@ test(push_can_remove_the_threat) :-
 
 :- end_tests(push).
 
+%   shadow_board(+ShadowPos, +Walls, +Archers, -State): um estado com a
+%   sombra em ShadowPos. O cavaleiro e a saída ficam em cantos que não
+%   atrapalham o espelho (move_shadow só olha a sombra, as peças e a ação).
+shadow_board(ShadowPos, Walls, Archers, State) :-
+    new_state(0-0, 5-5, Walls, Archers, 20, State0),
+    set_shadow(State0, shadow(ShadowPos), State).
+
+:- begin_tests(shadow).
+
+%   Andar para cima faz a sombra ir para baixo (direção oposta).
+test(mirrors_the_step_in_the_opposite_direction) :-
+    shadow_board(2-2, [], [], State0),
+    move_shadow(step(up), State0, State, Events),
+    state_shadow(State, shadow(3-2)),
+    Events == [shadow_moved(2-2, 3-2)].
+
+test(mirror_works_sideways_too, true(Shadow == shadow(2-1))) :-
+    shadow_board(2-2, [], [], State0),
+    move_shadow(step(right), State0, State, _),
+    state_shadow(State, Shadow).
+
+%   A borda prende o espelho: a sombra na última linha, indo para baixo,
+%   fica parada.
+test(the_border_blocks_the_mirror, true(Events == [])) :-
+    shadow_board(5-2, [], [], State0),
+    move_shadow(step(up), State0, State, Events),
+    state_shadow(State, shadow(5-2)).
+
+%   Uma muralha na casa do espelho também para a sombra.
+test(a_wall_blocks_the_mirror, true(Events == [])) :-
+    shadow_board(2-2, [wall(3-2, up)], [], State0),
+    move_shadow(step(up), State0, State, Events),
+    state_shadow(State, shadow(2-2)).
+
+%   Um arqueiro na casa do espelho para a sombra do mesmo jeito.
+test(an_archer_blocks_the_mirror, true(Events == [])) :-
+    shadow_board(2-2, [], [archer(3-2, up)], State0),
+    move_shadow(step(up), State0, State, Events),
+    state_shadow(State, shadow(2-2)).
+
+%   Esperar, empurrar e reescrever não movem a sombra.
+test(stays_put_on_non_step_actions) :-
+    forall(member(Action, [wait, push(right), rewrite(wall-reflect)]),
+           ( shadow_board(2-2, [], [], State0),
+             move_shadow(Action, State0, State, Events),
+             state_shadow(State, shadow(2-2)),
+             Events == [] )).
+
+%   Sem sombra, o passo não muda nada.
+test(no_shadow_means_no_change, true((State == State0, Events == []))) :-
+    new_state(0-0, 5-5, [], [], 20, State0),
+    move_shadow(step(up), State0, State, Events).
+
+:- end_tests(shadow).
+
 :- begin_tests(integration).
 
 test(loss_reports_the_arrow,

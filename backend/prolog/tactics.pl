@@ -23,7 +23,8 @@
             resolve_crossfire/3,    % +State0, -State, -Events
             arrow_event/3,          % +State, +Pos, -Event
             apply_push/4,       % +Dir, +State0, -State, -Events
-            apply_rewrite/4     % +Decree, +State0, -State, -Events
+            apply_rewrite/4,    % +Decree, +State0, -State, -Events
+            move_shadow/4       % +Action, +State0, -State, -Events
           ]).
 :- use_module(library(lists)).
 :- use_module(state).
@@ -218,3 +219,44 @@ apply_rewrite(Type-Effect, State0, State, [decree_rewritten(Type-Effect)]) :-
 replace_decree([Type-_ | Rest], Type, Effect, [Type-Effect | Rest]) :- !.
 replace_decree([Other | Rest0], Type, Effect, [Other | Rest]) :-
     replace_decree(Rest0, Type, Effect, Rest).
+
+/* =========================================================================
+   3. A SOMBRA (ECO)
+   =========================================================================
+
+   A sombra é um eco do cavaleiro: quando ele ANDA, ela espelha o passo e vai
+   na direção OPOSTA. Nas outras ações (esperar, empurrar, reescrever) ela
+   fica parada. A sombra respeita o tabuleiro e as peças sólidas: não sai da
+   borda nem entra numa muralha ou arqueiro; se o espelho a levaria a uma
+   dessas casas, ela fica onde está.
+
+   A sombra não bloqueia ninguém e não é atingida por flechas: é um fantasma.
+   O perigo é o CONTATO. Se, ao fim do turno, ela estiver na mesma casa do
+   cavaleiro, a partida é perdida (quem decide isso é outcome/3, no
+   engine.pl).
+
+   Com Shadow = none o estado atravessa este passo sem mudar nada, então o
+   motor continua idêntico para os puzzles que não usam a mecânica.
+*/
+
+%!  move_shadow(+Action, +State0, -State, -Events) is det.
+%
+%   State é State0 depois de a sombra reagir a Action. Events é
+%   [shadow_moved(De, Para)] quando ela anda, ou [] quando não há sombra ou
+%   quando ela fica parada (espelho bloqueado, ou ação que não é um passo).
+move_shadow(_Action, State0, State0, []) :-
+    state_shadow(State0, none),
+    !.
+move_shadow(step(Dir), State0, State, Events) :-
+    !,
+    state_shadow(State0, shadow(Pos)),
+    opposite(Dir, Mirror),
+    next_pos(Pos, Mirror, Next),
+    (   in_bounds(Next),
+        \+ occupied(State0, Next)
+    ->  set_shadow(State0, shadow(Next), State),
+        Events = [shadow_moved(Pos, Next)]
+    ;   State = State0,
+        Events = []
+    ).
+move_shadow(_Action, State0, State0, []).
