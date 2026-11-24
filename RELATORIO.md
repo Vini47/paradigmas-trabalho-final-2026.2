@@ -32,13 +32,13 @@
   indique a turma de CADA integrante.
 -->
 
-| Nome completo | Matrícula | Turma (14h/16h) | Usuário GitHub |
-|---------------|-----------|-----------------|----------------|
-| Vitor Valerio Hoffmann | 222006211 | [14h]  | @vitor-hoffmann |
-| [Nome]        | [000000]  | [16h]           | [@usuario]     |
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
-| [Nome]        | [000000]  | [16h]           | [@usuario]     |
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
+| Nome completo          | Matrícula | Turma (14h/16h) | Usuário GitHub  |
+| ---------------------- | --------- | --------------- | --------------- |
+| Vitor Valerio Hoffmann | 222006211 | [14h]           | @vitor-hoffmann |
+| [Nome]                 | [000000]  | [16h]           | [@usuario]      |
+| [Nome]                 | [000000]  | [14h]           | [@usuario]      |
+| [Nome]                 | [000000]  | [16h]           | [@usuario]      |
+| [Nome]                 | [000000]  | [14h]           | [@usuario]      |
 
 - **Nome do projeto:** [o mesmo do título acima]
 - **Nome do grupo:** [um nome criativo, que não se repita na turma]
@@ -75,6 +75,7 @@
 [Resumo do projeto.]
 
 ![Captura de tela do sistema](docs/captura.png)
+
 <!-- Uma ou duas capturas de tela da interface. Crie a pasta docs/ se precisar. -->
 
 ## 3. Como executar
@@ -152,8 +153,8 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
 [Elm] --HTTP/JSON--> [Python] --janus--> [Prolog]
 ```
 
-| Parte  | Responsabilidade | Arquivos principais |
-|--------|------------------|---------------------|
+| Parte  | Responsabilidade | Arquivos principais    |
+| ------ | ---------------- | ---------------------- |
 | Prolog | [...]            | [`backend/prolog/...`] |
 | Elm    | [...]            | [`frontend/src/...`]   |
 | Python | [só integração]  | [`backend/app/...`]    |
@@ -168,15 +169,15 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
   do SWI-Prolog.
 -->
 
-| Predicado | Local | O que faz |
-|-----------|-------|-----------|
-| [`resolver(+Entrada, -Saida)`] | [`arquivo.pl:42`] | [...] |
-| [...] | [...] | [...] |
-| `count_solutions(+State, +Max, -Count)` | `backend/prolog/analysis.pl` | Conta, até `Max`, as soluções de tamanho mínimo. `generate/2` usa para descartar tabuleiros com muitas soluções. |
-| `generate(+Seed, -State)` | `backend/prolog/generator.pl:69` | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas. |
-| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)` | `backend/prolog/state.pl:421` e `:429` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`. |
-| `move_shadow(+Action, +State0, -State, -Events)` | `backend/prolog/tactics.pl:247` | A sombra (Eco) espelha o passo do cavaleiro: anda na direção oposta e, nas outras ações, fica parada. `move/3` a chama no mesmo fluxo das demais mecânicas e `outcome/3` declara derrota (`game_lost(caught)`) quando ela termina o turno na casa do cavaleiro. |
-| `puzzle(6, ?Name, -State)` | `backend/prolog/state.pl:438` | A Sombra: ir reto encosta na sombra; a solução dá a volta e a prende na borda. Tem solução mínima única de 6 passos, conferida por `count_solutions/3`. |
+| Predicado                                               | Local                                  | O que faz                                                                                                                                                                                                                                                       |
+| ------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`resolver(+Entrada, -Saida)`]                          | [`arquivo.pl:42`]                      | [...]                                                                                                                                                                                                                                                           |
+| [...]                                                   | [...]                                  | [...]                                                                                                                                                                                                                                                           |
+| `count_solutions(+State, +Max, -Count)`                 | `backend/prolog/analysis.pl`           | Conta, até `Max`, as soluções de tamanho mínimo. `generate/2` usa para descartar tabuleiros com muitas soluções.                                                                                                                                                |
+| `generate(+Seed, -State)`                               | `backend/prolog/generator.pl:69`       | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas.                                                                                                   |
+| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)` | `backend/prolog/state.pl:421` e `:429` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`.                                                                  |
+| `move_shadow(+Action, +State0, -State, -Events)`        | `backend/prolog/tactics.pl:247`        | A sombra (Eco) espelha o passo do cavaleiro: anda na direção oposta e, nas outras ações, fica parada. `move/3` a chama no mesmo fluxo das demais mecânicas e `outcome/3` declara derrota (`game_lost(caught)`) quando ela termina o turno na casa do cavaleiro. |
+| `puzzle(6, ?Name, -State)`                              | `backend/prolog/state.pl:438`          | A Sombra: ir reto encosta na sombra; a solução dá a volta e a prende na borda. Tem solução mínima única de 6 passos, conferida por `count_solutions/3`.                                                                                                         |
 
 ### 5.2 Conceitos do paradigma lógico utilizados
 
@@ -257,9 +258,9 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
   explique como Elm e Prolog se comunicam.
 -->
 
-| Rota / chamada | Entrada | Saída | Predicado Prolog |
-|----------------|---------|-------|------------------|
-| [`POST /api/...`] | [...] | [...] | [`...`] |
+| Rota / chamada      | Entrada             | Saída          | Predicado Prolog                                                         |
+| ------------------- | ------------------- | -------------- | ------------------------------------------------------------------------ |
+| [`POST /api/...`]   | [...]               | [...]          | [`...`]                                                                  |
 | `GET /api/generate` | `?seed=N`, opcional | `{seed, game}` | `api_generate/1,2` (`backend/prolog/api.pl:217`), que chama `generate/2` |
 
 ## 8. Testes e validação
@@ -294,13 +295,15 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
   repositório. Todos os integrantes precisam concordar com esta tabela.
 -->
 
-| Integrante | Principais contribuições |
-|------------|--------------------------|
-| Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos — Movimento, Ações especiais, Ajuda (`8518a13`) — e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar (`fdd6432`). Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado (`78b4882`), `move_shadow/4` com derrota por contato no Prolog (`f4efd5f`), o modelo, o decoder e o desenho da sombra no Elm (`37cd548`), a fase 6 "A Sombra" (`e2cef41`) e a sincronia do README e do RELATORIO com as fases (`173400e`). |
-| Atyrson    | Fases manuais 4 "O Espelho da Muralha" e 5 "O Escudo Empurrado", com arqueiros (`7f3690c`), jogadas pela API nos testes (`0c1f1ed`). Extras de análise e geração: `count_solutions/3` no solver (`5953d60`) e `generate/2`, que gera e testa puzzles solucionáveis a partir de uma semente (`f720cdd`), exposto como `GET /api/generate` (`730fd50`). No Elm: `Api.generate` e o decoder do puzzle gerado (`1c8121b`) e o botão de puzzle aleatório (`7c88453`). Documentou a rota no README (`04a8099`) e as extensões no relatório (`fb88399`), e ajustou a leitura UTF-8 em `test_api.py` (`0be5666`). |
-| [Nome]     | [...] |
-| [Nome]     | [...] |
-| [Nome]     | [...] |
+| Integrante             | Principais contribuições                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos — Movimento, Ações especiais, Ajuda (`8518a13`) — e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar (`fdd6432`). Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado (`78b4882`), `move_shadow/4` com derrota por contato no Prolog (`f4efd5f`), o modelo, o decoder e o desenho da sombra no Elm (`37cd548`), a fase 6 "A Sombra" (`e2cef41`) e a sincronia do README e do RELATORIO com as fases (`173400e`).                                                                                  |
+| Atyrson Souto da Silva | Fases manuais 4 "O Espelho da Muralha" e 5 "O Escudo Empurrado", com arqueiros (`7f3690c`), jogadas pela API nos testes (`0c1f1ed`). Extras de análise e geração: `count_solutions/3` no solver (`5953d60`) e `generate/2`, que gera e testa puzzles solucionáveis a partir de uma semente (`f720cdd`), exposto como `GET /api/generate` (`730fd50`). No Elm: `Api.generate` e o decoder do puzzle gerado (`1c8121b`) e o botão de puzzle aleatório (`7c88453`). Documentou a rota no README (`04a8099`) e as extensões no relatório (`fb88399`), e ajustou a leitura UTF-8 em `test_api.py` (`0be5666`). |
+| Vinicius Vieira | Apresentação no Elm: desenho das peças, legenda, barra de turno e etiquetas de decreto (`e361c24`) e os eventos do último turno no tabuleiro (`ce04f25`); extração da renderização para `View.elm` (`33591cb`). Rejeição de turno e limite negativos no decoder (`d297ab8`), teste jogando partidas inteiras pela API (`e126230`) e a documentação de execução, testes e do contrato JSON (`533f104`, `740d9e4`, `887817c`). |
+| Vinicius Castelo | Arquitetura Elm e controle da partida: o fluxo de fases e a ordem dos eventos no Main (`6067022`), o commit inicial do frontend (`81a88c8`) e um ajuste no JSON (`b9f7bf7`). |
+| Pedro Henrique (@PedroHhenriq) | Mecânicas táticas em Prolog: trajetória das flechas e ameaças (`224a60e`), fogo amigo de flechas refletidas (`682c217`), reescrita de decretos (`aee8b48`), empurrão de arqueiros (`a4cb040`), integração do fogo amigo no turno com `arrow_fired` (`fd57ad5`) e `hint/2` com justificativa (`a2107e0`). Fases nomeadas auditadas (`fad819a`) e seus títulos na API (`409412f`), com os helpers de turno no solver (`edf7d85`). Frontend: tabuleiro com pips, modo reflect e d-pad (`f439082`), tema medieval e sprites (`8ecb070`, `9cb4fde`), módulo de atalhos (`2f280d3`) e a ligação de teclas, desfazer e aplicar-dica no Main (`7a2970c`). |
+| Pedro Braga | Domínio e comunicação no Elm: o módulo `Castle` com elm-test (`54a2f36`), o `Api` com decoders e encoders estritos e as fixtures (`49fc4ca`, `6454f96`) e a tela mínima do Castelo no lugar do Sudoku (`acec54f`). Backend: a fachada Prolog com testes de costura PLUnit (`c7da0ee`) e a exposição via FastAPI (`96d11d4`). Testes da API — fixtures do Elm, ameaças e derrota por flecha, eventos (`2721d89`, `16541e5`, `dd1285b`) — e correções em `requires/3` e nos atalhos (`427202a`, `b3e3950`). |
+| Limirio Guimarães (CBLimirioGuimaraes) | Base do núcleo em Prolog: a representação do estado, o motor de turnos e o solver (`d1aaeae`). |
 
 <!--
   Além desta tabela, que é do grupo, cada integrante entrega uma avaliação
@@ -331,9 +334,9 @@ módulos `Y.elm` e `Z.elm` foram escritos pelo grupo."]
     seção 1.5. Não declarar anula o trabalho; declarar não tira pontos.
   -->
 
-| Ferramenta | Para que foi usada | Como o grupo verificou o resultado |
-|------------|--------------------|------------------------------------|
-| [Nome ou "nenhuma"] | [...] | [...] |
+| Ferramenta          | Para que foi usada | Como o grupo verificou o resultado |
+| ------------------- | ------------------ | ---------------------------------- |
+| [Nome ou "nenhuma"] | [...]              | [...]                              |
 
 ## 12. Apresentação oral
 
@@ -350,13 +353,13 @@ módulos `Y.elm` e `Z.elm` foram escritos pelo grupo."]
 - **Slides:** [mesmo caminho indicado na seção 1, ou "não há"]
 - **Roteiro:**
 
-| Parte | Duração | Quem apresenta |
-|-------|:-------:|----------------|
-| [Contexto e objetivo] | [2 min] | [Nome] |
-| [Demonstração] | [5 min] | [Nome] |
-| [Código Prolog] | [3 min] | [Nome] |
-| [Código Elm] | [3 min] | [Nome] |
-| [Limitações e aprendizados] | [2 min] | [Nome] |
+| Parte                       | Duração | Quem apresenta |
+| --------------------------- | :-----: | -------------- |
+| [Contexto e objetivo]       | [2 min] | [Nome]         |
+| [Demonstração]              | [5 min] | [Nome]         |
+| [Código Prolog]             | [3 min] | [Nome]         |
+| [Código Elm]                | [3 min] | [Nome]         |
+| [Limitações e aprendizados] | [2 min] | [Nome]         |
 
 ## 13. Reflexão sobre os paradigmas
 
