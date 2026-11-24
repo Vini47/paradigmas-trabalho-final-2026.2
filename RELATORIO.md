@@ -297,7 +297,7 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 | Integrante | Principais contribuições |
 |------------|--------------------------|
 | Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos — Movimento, Ações especiais, Ajuda (`8518a13`) — e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar (`fdd6432`). Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado (`78b4882`), `move_shadow/4` com derrota por contato no Prolog (`f4efd5f`), o modelo, o decoder e o desenho da sombra no Elm (`37cd548`), a fase 6 "A Sombra" (`e2cef41`) e a sincronia do README e do RELATORIO com as fases (`173400e`). |
-| [Nome]     | [...] |
+| Atyrson    | Fases manuais 4 "O Espelho da Muralha" e 5 "O Escudo Empurrado", com arqueiros (`7f3690c`), jogadas pela API nos testes (`0c1f1ed`). Extras de análise e geração: `count_solutions/3` no solver (`5953d60`) e `generate/2`, que gera e testa puzzles solucionáveis a partir de uma semente (`f720cdd`), exposto como `GET /api/generate` (`730fd50`). No Elm: `Api.generate` e o decoder do puzzle gerado (`1c8121b`) e o botão de puzzle aleatório (`7c88453`). Documentou a rota no README (`04a8099`) e as extensões no relatório (`fb88399`), e ajustou a leitura UTF-8 em `test_api.py` (`0be5666`). |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
