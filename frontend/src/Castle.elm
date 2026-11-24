@@ -176,6 +176,7 @@ type Status
 type LossReason
     = Threatened
     | TurnLimit
+    | Caught
 
 
 {-| O que aconteceu durante um turno, na ordem em que aconteceu.
@@ -188,12 +189,19 @@ type Event
     | ArrowFired Position (List Position)
     | ArcherPushed Position Position
     | ArcherRemoved Position
+    | ShadowMoved Position Position
     | DecreeRewritten Decree
     | GameWon
     | GameLost LossReason
 
 
-{-| Estado de uma partida, espelho do termo `state/8` do Prolog.
+{-| Estado de uma partida, espelho do termo `state/_` do Prolog.
+
+`shadow` é a casa da sombra, quando o puzzle usa a mecânica do Eco; `Nothing`
+quando não há sombra (a maioria dos puzzles). No JSON, a chave `shadow` só
+aparece quando há sombra, então estados sem sombra têm o mesmo formato de
+sempre.
+
 -}
 type alias GameState =
     { knight : Position
@@ -204,6 +212,7 @@ type alias GameState =
     , turn : Int
     , limit : Int
     , status : Status
+    , shadow : Maybe Position
     }
 
 
@@ -225,6 +234,7 @@ type Piece
     | ExitPiece
     | WallPiece Direction
     | ArcherPiece Direction
+    | ShadowPiece
 
 
 
@@ -360,6 +370,9 @@ lossReasonLabel reason =
         TurnLimit ->
             "O limite de turnos acabou"
 
+        Caught ->
+            "A sombra alcançou o cavaleiro"
+
 
 eventLabel : Event -> String
 eventLabel event =
@@ -386,6 +399,9 @@ eventLabel event =
             -- No Prolog, archer_removed é eliminação: esmagado por um empurrão
             -- ou atingido por uma flecha refletida. Ele nunca sai do tabuleiro.
             "O arqueiro em " ++ positionLabel pos ++ " foi eliminado"
+
+        ShadowMoved from to ->
+            "A sombra foi de " ++ positionLabel from ++ " para " ++ positionLabel to
 
         DecreeRewritten decree ->
             "Decreto reescrito: " ++ decreeLabel decree

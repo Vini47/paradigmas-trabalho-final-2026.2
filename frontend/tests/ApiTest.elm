@@ -96,6 +96,7 @@ suite =
         , encoderAgainstPrologTests
         , movePairTests
         , responseTests
+        , shadowTests
         ]
 
 
@@ -315,6 +316,9 @@ eventKind event =
         ArcherRemoved _ ->
             "archer_removed"
 
+        ShadowMoved _ _ ->
+            "shadow_moved"
+
         DecreeRewritten _ ->
             "decree_rewritten"
 
@@ -500,6 +504,7 @@ richState =
     , turn = 3
     , limit = 10
     , status = Playing
+    , shadow = Nothing
     }
 
 
@@ -547,6 +552,14 @@ roundTripTests =
                 )
                 [ ( "playing", Playing ), ( "won", Won ), ( "lost", Lost ) ]
             )
+        , test "GameState com uma sombra" <|
+            \_ ->
+                let
+                    withShadow =
+                        { richState | shadow = Just (at 2 3) }
+                in
+                roundTrip Api.encodeGameState Api.gameStateDecoder withShadow
+                    |> Expect.equal (Ok withShadow)
         , describe "cada forma de Action"
             (List.map
                 (\action ->
@@ -620,6 +633,9 @@ eventTests =
         , eventCase "archer_removed"
             """{"type":"archer_removed","at":{"row":3,"col":5}}"""
             (ArcherRemoved (at 3 5))
+        , eventCase "shadow_moved"
+            """{"type":"shadow_moved","from":{"row":2,"col":4},"to":{"row":2,"col":3}}"""
+            (ShadowMoved (at 2 4) (at 2 3))
         , eventCase "decree_rewritten (muralha)"
             """{"type":"decree_rewritten","decree":{"type":"wall","effect":"reflect"}}"""
             (DecreeRewritten (WallDecree Reflect))
@@ -635,6 +651,9 @@ eventTests =
         , eventCase "game_lost (turn_limit)"
             """{"type":"game_lost","reason":"turn_limit"}"""
             (GameLost TurnLimit)
+        , eventCase "game_lost (caught)"
+            """{"type":"game_lost","reason":"caught"}"""
+            (GameLost Caught)
         ]
 
 
@@ -644,6 +663,43 @@ eventCase name json expected =
         \_ ->
             decode Api.eventDecoder json
                 |> Expect.equal (Ok expected)
+
+
+
+-- SOMBRA (campo opcional do estado)
+
+
+shadowTests : Test
+shadowTests =
+    let
+        base =
+            """{"knight":{"row":2,"col":0},"exit":{"row":2,"col":2},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":5,"status":"playing"}"""
+
+        withShadow =
+            """{"knight":{"row":2,"col":0},"exit":{"row":2,"col":2},"walls":[],"archers":[],"decrees":{"wall":"block","push":"single"},"turn":0,"limit":5,"status":"playing","shadow":{"row":2,"col":5}}"""
+    in
+    describe "sombra (campo opcional do estado)"
+        [ test "sem a chave shadow, é Nothing" <|
+            \_ ->
+                decode Api.gameStateDecoder base
+                    |> Result.map .shadow
+                    |> Expect.equal (Ok Nothing)
+        , test "com a chave shadow, é Just a posição" <|
+            \_ ->
+                decode Api.gameStateDecoder withShadow
+                    |> Result.map .shadow
+                    |> Expect.equal (Ok (Just (at 2 5)))
+        , test "uma sombra fora do tabuleiro faz o decoder falhar" <|
+            \_ ->
+                decode Api.gameStateDecoder
+                    (String.replace "{\"row\":2,\"col\":5}" "{\"row\":6,\"col\":0}" withShadow)
+                    |> expectErrContaining "fora do tabuleiro"
+        , test "sem sombra, o encoder não escreve a chave shadow" <|
+            \_ ->
+                Encode.encode 0 (Api.encodeGameState richState)
+                    |> String.contains "shadow"
+                    |> Expect.equal False
+        ]
 
 
 

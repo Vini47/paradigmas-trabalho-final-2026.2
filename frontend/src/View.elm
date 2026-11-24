@@ -152,6 +152,9 @@ eventMarks game here event =
         ArcherRemoved at ->
             when (at == here) Removed
 
+        ShadowMoved from to ->
+            movedMarks here from to
+
         KnightWaited ->
             when (game.state.knight == here) Waited
 
@@ -203,6 +206,7 @@ legend =
         , item "cell--exit" (viewPiece [] ExitPiece) "Saída"
         , item "cell--wall" (viewPiece [] (WallPiece Right)) "Muralha (anda na direção da seta)"
         , item "cell--archer" (viewPiece [] (ArcherPiece Right)) "Arqueiro (atira na direção da seta)"
+        , item "cell--shadow" (viewPiece [] ShadowPiece) "Sombra (espelha o passo do cavaleiro)"
         , item "cell--threatened" [] "Casa ameaçada por flecha"
         ]
 
@@ -215,6 +219,9 @@ viewCell game marks position =
 
         threatened =
             Castle.isThreatened game position
+
+        shadowHere =
+            game.state.shadow == Just position
 
         arrival =
             List.filterMap arrivedFrom marks |> List.head
@@ -234,18 +241,25 @@ viewCell game marks position =
          , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
          , classList
             [ ( "cell--threatened", threatened )
+            , ( "cell--shadow", shadowHere )
             , ( "cell--departed", List.member Departed marks )
             , ( "cell--bounced", List.member Bounced marks )
             , ( "cell--waited", List.member Waited marks )
             ]
          , attribute "role" "img"
-         , attribute "aria-label" (cellLabel position piece threatened)
+         , attribute "aria-label" (cellLabel position piece threatened shadowHere)
          ]
             ++ arrowAttributes marks
         )
         ((Maybe.map (viewPiece pieceAttributes) piece |> Maybe.withDefault [])
             ++ (if List.member Removed marks then
                     [ viewRemovedArcher ]
+
+                else
+                    []
+               )
+            ++ (if shadowHere then
+                    viewPiece pieceAttributes ShadowPiece
 
                 else
                     []
@@ -323,6 +337,9 @@ pieceClass piece =
         ArcherPiece _ ->
             "cell--archer"
 
+        ShadowPiece ->
+            "cell--shadow"
+
 
 {-| O desenho de cada peça. O cavaleiro é o símbolo ♞; a saída é um portal
 desenhado em CSS; a muralha é um bloco de tijolos com um selo que mostra para
@@ -353,6 +370,9 @@ viewPiece extra piece =
         ArcherPiece direction ->
             [ pieceSpan "piece--archer" [ viewArrow "archer-arrow" direction ] ]
 
+        ShadowPiece ->
+            [ pieceSpan "piece--shadow" [ text "♞" ] ]
+
 
 {-| A seta ➤ aponta para a direita; o CSS gira o símbolo conforme a direção
 (`arrow--up`, `arrow--down`...).
@@ -381,14 +401,20 @@ arrowClass direction =
 {-| Texto para leitores de tela (acessibilidade). Linhas e colunas contam a
 partir de 1, como nas mensagens de `Castle.eventLabel`.
 -}
-cellLabel : Position -> Maybe Piece -> Bool -> String
-cellLabel position piece threatened =
+cellLabel : Position -> Maybe Piece -> Bool -> Bool -> String
+cellLabel position piece threatened shadowHere =
     "Linha "
         ++ String.fromInt (Castle.row position + 1)
         ++ ", coluna "
         ++ String.fromInt (Castle.col position + 1)
         ++ ": "
         ++ (Maybe.map pieceName piece |> Maybe.withDefault "vazia")
+        ++ (if shadowHere then
+                ", com a sombra"
+
+            else
+                ""
+           )
         ++ (if threatened then
                 ", ameaçada"
 
@@ -411,6 +437,9 @@ pieceName piece =
 
         ArcherPiece direction ->
             "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
+
+        ShadowPiece ->
+            "sombra"
 
 
 

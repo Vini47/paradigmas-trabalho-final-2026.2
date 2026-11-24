@@ -254,6 +254,8 @@
   --exit-color: var(--color-success);
   --wall-color: var(--color-neutral);
   --archer-color: var(--color-secondary);
+  /* Eco do cavaleiro: um neutro escuro com um toque da cor dele. */
+  --shadow-color: color-mix(in oklch, var(--color-primary) 35%, var(--color-neutral));
   --threatened-color: var(--color-error);
   --brick-mortar: color-mix(in oklch, var(--color-neutral-content) 22%, transparent);
 
@@ -647,6 +649,23 @@
     background: var(--archer-color);
     color: var(--color-secondary-content);
     box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--archer-color) 80%, black);
+  }
+
+  /* Sombra (Eco): um cavaleiro fantasma, translúcido e escuro. Espelha o
+     passo do cavaleiro; encostar nela é derrota. */
+  .piece--shadow {
+    width: 72%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font-size: calc(var(--cell) * 0.5);
+    background: color-mix(in oklch, var(--shadow-color) 70%, transparent);
+    color: color-mix(in oklch, var(--color-base-100) 75%, transparent);
+    box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--shadow-color) 85%, black);
+  }
+
+  /* Casa da sombra: um véu escuro por baixo do fantasma. */
+  .cell--shadow {
+    background-color: color-mix(in oklch, var(--shadow-color) 12%, transparent);
   }
 
   /* ---------- Setas de direção ----------

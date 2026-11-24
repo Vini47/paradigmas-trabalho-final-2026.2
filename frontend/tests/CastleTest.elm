@@ -54,6 +54,7 @@ state =
     , turn = 3
     , limit = 10
     , status = Playing
+    , shadow = Nothing
     }
 
 
@@ -173,8 +174,12 @@ suite =
                             ]
             , test "lossReasonLabel" <|
                 \_ ->
-                    List.map Castle.lossReasonLabel [ Threatened, TurnLimit ]
-                        |> Expect.equal [ "O cavaleiro foi atingido", "O limite de turnos acabou" ]
+                    List.map Castle.lossReasonLabel [ Threatened, TurnLimit, Caught ]
+                        |> Expect.equal
+                            [ "O cavaleiro foi atingido"
+                            , "O limite de turnos acabou"
+                            , "A sombra alcançou o cavaleiro"
+                            ]
             , test "eventLabel nunca é vazio" <|
                 \_ ->
                     [ KnightMoved (at 0 0) (at 0 1)
@@ -184,9 +189,10 @@ suite =
                     , ArrowFired (at 2 2) [ at 2 3 ]
                     , ArcherPushed (at 2 2) (at 2 3)
                     , ArcherRemoved (at 2 2)
+                    , ShadowMoved (at 2 2) (at 2 3)
                     , DecreeRewritten (WallDecree Block)
                     , GameWon
-                    , GameLost Threatened
+                    , GameLost Caught
                     ]
                         |> List.map Castle.eventLabel
                         |> List.filter String.isEmpty
