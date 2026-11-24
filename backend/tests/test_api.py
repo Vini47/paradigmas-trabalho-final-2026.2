@@ -38,11 +38,13 @@ def test_list_puzzles():
     response = client.get("/api/puzzles")
     assert response.status_code == 200
     puzzles = response.json()
-    assert [p["id"] for p in puzzles] == [1, 2, 3]
+    assert [p["id"] for p in puzzles] == [1, 2, 3, 4, 5]
     assert [p["name"] for p in puzzles] == [
         "O Empurrão Decisivo",
         "O Decreto da Torre",
         "O Corredor Espelhado",
+        "O Espelho da Muralha",
+        "O Escudo Empurrado",
     ]
     assert set(puzzles[0]["game"]) == {"state", "threats", "actions"}
 
@@ -108,10 +110,10 @@ def test_messages_cover_every_api_error():
 
     # Os códigos vêm da seção "ERROS" do cabeçalho de api.pl (uma linha por
     # código, recuada, começando pelo átomo), não de uma lista digitada aqui.
-    source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text()
+    source = (Path(__file__).parents[1] / "prolog" / "api.pl").read_text(encoding="utf-8")
     section = source.split("ERROS", 1)[1].split("FORMA DA RESPOSTA", 1)[0]
     api_errors = set(re.findall(r"^\s{8}([a-z_]+)\s", section, re.MULTILINE))
-    assert len(api_errors) == 6, api_errors
+    assert len(api_errors) == 8, api_errors
     assert set(MESSAGES) == api_errors
     assert all(text.endswith(".") for text in MESSAGES.values())
 
@@ -124,7 +126,7 @@ def test_elm_fixtures_match_api():
     O Prolog é a autoridade: se algo divergir, corrija o Fixtures.elm.
     """
     source = Path(__file__).parents[2] / "frontend" / "tests" / "Fixtures.elm"
-    blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(), re.DOTALL)
+    blocks = re.findall(r'(\w+)\s*=\s*"""(.*?)"""', source.read_text(encoding="utf-8"), re.DOTALL)
     fixtures = {name: json.loads(text) for name, text in blocks}
     # Conferir os nomes evita que um erro na regex passe sem comparar nada.
     move_pairs = {"pushMoveJson", "waitLossJson", "rewriteMoveJson", "winMoveJson"}
@@ -133,6 +135,7 @@ def test_elm_fixtures_match_api():
         "moveResultJson",
         "solutionJson",
         "hintJson",
+        "generatedPuzzleJson",
     } | move_pairs
 
     # Jogadas com arqueiros, ameaças e todos os tipos de evento: a fixture
@@ -182,6 +185,9 @@ def test_elm_fixtures_match_api():
     assert fixtures["hintJson"]["action"] == hint["action"]
     assert set(fixtures["hintJson"]) == set(hint)
 
+    generated = client.get("/api/generate", params={"seed": 1})
+    assert fixtures["generatedPuzzleJson"] == generated.json()
+
 
 def archer_state(knight_col: int) -> dict:
     """Arqueiro em (0,0) atirando para baixo: a coluna 0 inteira fica ameaçada.
@@ -230,17 +236,40 @@ def test_archer_threats_and_loss():
 
 
 def test_elm_timeout_exceeds_prolog_search_limit():
-    """O timeout do Elm em solve/hint fica acima do teto da busca no Prolog.
+    """O timeout do Elm em solve/hint/generate fica acima do teto da busca no Prolog.
 
     Se ficasse abaixo, o Elm desistiria antes e mostraria um Timeout genérico
     em vez da mensagem "A busca demorou demais." vinda do servidor.
     """
     root = Path(__file__).parents[2]
-    api_pl = (root / "backend" / "prolog" / "api.pl").read_text()
-    api_elm = (root / "frontend" / "src" / "Api.elm").read_text()
+    api_pl = (root / "backend" / "prolog" / "api.pl").read_text(encoding="utf-8")
+    api_elm = (root / "frontend" / "src" / "Api.elm").read_text(encoding="utf-8")
     prolog_seconds = int(re.search(r"^default_search_seconds\((\d+)\)\.", api_pl, re.MULTILINE)[1])
-    for route in ("solve", "hint"):
-        # O primeiro `timeout = N` depois de `route state toMsg =` é o dela.
-        match = re.search(rf"^{route} state toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
+    for route, argument in (("solve", "state"), ("hint", "state"), ("generate", "seed")):
+        # O primeiro `timeout = N` depois de `route arg toMsg =` é o dela.
+        match = re.search(rf"^{route} {argument} toMsg =.*?timeout = (\d+)", api_elm, re.MULTILINE | re.DOTALL)
         assert match, f"timeout de {route} não encontrado em Api.elm"
         assert int(match[1]) > prolog_seconds * 1000, route
+
+
+def test_generate_with_a_seed():
+    response = client.get("/api/generate", params={"seed": 1})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["seed"] == 1
+    assert set(body["game"]) == {"state", "threats", "actions"}
+    assert body["game"]["state"]["turn"] == 0
+    assert body["game"]["state"]["status"] == "playing"
+    # A mesma semente devolve o mesmo puzzle.
+    assert client.get("/api/generate", params={"seed": 1}).json() == body
+
+
+def test_generate_without_a_seed_reports_the_one_it_used():
+    body = client.get("/api/generate").json()
+    assert isinstance(body["seed"], int)
+    again = client.get("/api/generate", params={"seed": body["seed"]}).json()
+    assert again == body
+
+
+def test_generate_rejects_a_non_integer_seed():
+    assert_rejected(client.get("/api/generate", params={"seed": "abc"}))

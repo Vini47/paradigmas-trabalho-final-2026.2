@@ -17,6 +17,7 @@
 :- use_module(tactics).
 :- use_module(solver).
 :- use_module(hint).
+:- use_module(generator).
 :- use_module(api).
 :- use_module(library(plunit)).
 :- use_module(library(lists)).
@@ -171,11 +172,12 @@ test(puzzles_listed_by_id) :-
     findall(Id, member(_{id: Id, name: _, game: _}, Puzzles), Ids),
     findall(Id, puzzle(Id, _, _), Expected),
     Ids == Expected,
-    Ids == [1, 2, 3],
+    Ids == [1, 2, 3, 4, 5],
     plain(Puzzles).
 
 test(puzzles_have_names,
-     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado'])) :-
+     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
+               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
     api_puzzles(Puzzles),
     findall(Name, (member(Puzzle, Puzzles), get_dict(name, Puzzle, Name)), Names).
 
@@ -384,3 +386,48 @@ test(search_works_again_after_a_timeout) :-
     is_dict(Result).
 
 :- end_tests(api_errors).
+
+:- begin_tests(api_generate).
+
+test(generate_returns_seed_and_game) :-
+    api_generate(1, Result),
+    plain(Result),
+    get_dict(seed, Result, 1),
+    get_dict(game, Result, Game),
+    generate(1, State),
+    matches_engine(State, Game).
+
+test(same_seed_same_game) :-
+    api_generate(3, First),
+    api_generate(3, Second),
+    First =@= Second.
+
+%   Sem semente, uma é sorteada e devolvida; com ela, o puzzle se repete.
+test(random_seed_is_reported_and_reusable) :-
+    api_generate(Result),
+    get_dict(seed, Result, Seed),
+    integer(Seed),
+    api_generate(Seed, Again),
+    Result =@= Again.
+
+%   O puzzle gerado, mandado de volta como estado, tem solução pela API.
+test(generated_game_is_solvable_through_the_api) :-
+    api_generate(2, Result),
+    get_dict(game, Result, Game),
+    get_dict(state, Game, StateDict),
+    json_dict(StateDict, StateJson),
+    api_solve(StateJson, Solution),
+    get_dict(actions, Solution, Actions),
+    replay(Actions, StateJson, Final),
+    get_dict(status, Final, won).
+
+test(invalid_seed) :-
+    api_generate("abc", Text),
+    api_generate(1.5, Float),
+    Text == invalid_seed,
+    Float == invalid_seed.
+
+test(generation_timeout, true(Result == search_timeout)) :-
+    api_generate(1, 0.001, Result).
+
+:- end_tests(api_generate).

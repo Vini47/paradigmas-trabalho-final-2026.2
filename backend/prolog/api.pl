@@ -13,7 +13,9 @@
         invalid_action   (só api_move) o dict da ação não passa em action_dict/2
         illegal_move     (só api_move) move/4 não aceita a ação
         unsolvable       (só solve/hint) não há solução dentro do limite
-        search_timeout   (só solve/hint) a busca passou do tempo permitido
+        search_timeout   (só solve/hint/generate) a busca passou do tempo permitido
+        invalid_seed     (só generate) a semente não é um número inteiro
+        generation_failed (só generate) nenhum tabuleiro sorteado foi aceito
 
     FORMA DA RESPOSTA
     -----------------
@@ -25,6 +27,7 @@
         move    {game, events}
         solve   {actions}
         hint    {action, reason}   (o dict de hint_dict/2, sem alteração)
+        generate {seed, game}      (a semente que gera de novo o mesmo puzzle)
 
     `threats` e `actions` são calculados aqui, a partir do próprio motor:
     threatened/2 e move/3 com a ação livre. Ficam ordenados com sort/2
@@ -36,6 +39,7 @@
         $ swipl backend/prolog/api.pl
         ?- api_puzzles([P|_]), get_dict(game, P, G), get_dict(actions, G, A).
         ?- state:puzzle(1, S), state_dict(S, D), api_hint(D, H).
+        ?- api_generate(42, G).
         $ swipl -g run_tests -t halt backend/prolog/test_api.pl
 */
 :- module(api,
@@ -45,16 +49,21 @@
             api_solve/2,        % +StateDict, -Result
             api_solve/3,        % +StateDict, +Seconds, -Result
             api_hint/2,         % +StateDict, -Result
-            api_hint/3          % +StateDict, +Seconds, -Result
+            api_hint/3,         % +StateDict, +Seconds, -Result
+            api_generate/1,     % -Result
+            api_generate/2,     % +Seed, -Result
+            api_generate/3      % +Seed, +Seconds, -Result
           ]).
 :- use_module(library(lists)).
 :- use_module(library(apply)).
+:- use_module(library(random)).
 :- use_module(library(time)).
 :- use_module(state).
 :- use_module(engine).
 :- use_module(tactics).
 :- use_module(solver).
 :- use_module(hint).
+:- use_module(generator).
 
 %   Tempo máximo (em segundos) de uma busca de solve/hint. Tem de ficar
 %   ABAIXO do timeout de 15 s que frontend/src/Api.elm usa em solve/hint:
@@ -186,4 +195,43 @@ search(StateDict, Seconds, Pred, Outcome) :-
                                    )),
               time_limit_exceeded,
               Outcome = search_timeout)
+    ).
+
+/* =========================================================================
+   4. PUZZLE GERADO
+   ========================================================================= */
+
+%!  api_generate(-Result) is det.
+%!  api_generate(+Seed, -Result) is det.
+%!  api_generate(+Seed, +Seconds, -Result) is det.
+%
+%   Result é _{seed, game}: um puzzle de generate/2 com solução e a semente
+%   que o gerou (mandar a mesma semente de novo devolve o mesmo puzzle).
+%   Ou é um átomo de erro: invalid_seed, generation_failed, search_timeout.
+%   Cada tabuleiro sorteado passa pelo solver, então a geração tem o mesmo
+%   teto de tempo das buscas.
+%
+%   Sem semente, uma é sorteada. set_random(seed(random)) reinicia o
+%   sorteio com uma fonte do sistema: sem isso, a semente nova dependeria
+%   da semente do último puzzle gerado.
+api_generate(Result) :-
+    set_random(seed(random)),
+    random_between(1, 999999, Seed),
+    api_generate(Seed, Result).
+
+api_generate(Seed, Result) :-
+    default_search_seconds(Seconds),
+    api_generate(Seed, Seconds, Result).
+
+api_generate(Seed, Seconds, Result) :-
+    (   \+ integer(Seed)
+    ->  Result = invalid_seed
+    ;   catch(call_with_time_limit(Seconds,
+                                   (   generate(Seed, State)
+                                   ->  game_dict(State, Game),
+                                       Result = _{seed: Seed, game: Game}
+                                   ;   Result = generation_failed
+                                   )),
+              time_limit_exceeded,
+              Result = search_timeout)
     ).

@@ -361,7 +361,7 @@ event_dict(arrow_fired(From, Path), _{type: arrow_fired, from: FromDict, path: P
    5. FASES MANUAIS
    =========================================================================
 
-   As três fases têm nome, limite igual à solução mínima e são verificadas
+   As cinco fases têm nome, limite igual à solução mínima e são verificadas
    por analysis.pl. puzzle/2 continua disponível para os consumidores antigos.
 */
 
@@ -382,6 +382,21 @@ puzzle(2, 'O Decreto da Torre', State) :-
 %   3. O corredor invertido também exige remover o arqueiro com um empurrão.
 puzzle(3, 'O Corredor Espelhado', State) :-
     new_state(3-4, 3-1, [wall(3-2, down)], [archer(3-3, down)], 4, State).
+
+%   4. Reescrever as muralhas para "reflect" vira a flecha de um arqueiro
+%      contra outro e abre o caminho até a saída.
+puzzle(4, 'O Espelho da Muralha', State) :-
+    new_state(4-4, 1-1,
+              [wall(1-5, right), wall(4-3, right), wall(5-4, left)],
+              [archer(0-5, up), archer(2-5, down), archer(3-3, up)],
+              7, State).
+
+%   5. Um longo desvio que só fecha empurrando um arqueiro para fora da
+%      linha de tiro no momento certo.
+puzzle(5, 'O Escudo Empurrado', State) :-
+    new_state(1-0, 4-5, [wall(1-2, right)],
+              [archer(2-4, left), archer(5-3, right)],
+              9, State).
 
 puzzle(Id, State) :-
     puzzle(Id, _Name, State).

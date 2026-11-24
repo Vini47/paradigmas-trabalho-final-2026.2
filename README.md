@@ -253,10 +253,11 @@ O `status` da partida fica em `game.state.status`.
 | `POST /api/move` | `{state, action}` | `{game, events}` |
 | `POST /api/solve` | `{state}` | `{actions}`, o plano mais curto a partir desse estado |
 | `POST /api/hint` | `{state}` | `{action, reason}`, a próxima jogada e o motivo, em português |
+| `GET /api/generate` | `?seed=N`, opcional | `{seed, game}`, um puzzle com solução sorteado por `generate/2`; a mesma semente devolve o mesmo puzzle, e sem `seed` o Prolog sorteia uma |
 
-Toda recusa volta com status 422 e `{"detail": "<mensagem em português>"}`: estado ou ação malformados, jogada ilegal, partida já encerrada, puzzle sem solução ou busca que passou de 10 s. Por exemplo, andar para a direita no começo da fase 1 (o arqueiro ocupa a casa) devolve `{"detail": "Essa jogada não é permitida neste estado."}`.
+Toda recusa volta com status 422 e `{"detail": "<mensagem em português>"}`: estado ou ação malformados, jogada ilegal, partida já encerrada, puzzle sem solução, busca ou geração que passou de 10 s, semente que não é inteira ou gerador que não achou puzzle com solução. Por exemplo, andar para a direita no começo da fase 1 (o arqueiro ocupa a casa) devolve `{"detail": "Essa jogada não é permitida neste estado."}`.
 
-`/api/generate` não existe, porque `generate/2` não foi implementado.
+`generate/2` (`backend/prolog/generator.pl`) sorteia tabuleiros e só aceita um quando `solve/2` encontra solução, a menor solução é mais longa que a distância entre o cavaleiro e a saída, e `count_solutions/3` (`backend/prolog/analysis.pl`) conta no máximo 100 soluções mínimas. O limite de turnos é a menor solução mais 3.
 
 ---
 

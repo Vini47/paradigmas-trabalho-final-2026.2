@@ -1,5 +1,6 @@
 module Fixtures exposing
-    ( hintJson
+    ( generatedPuzzleJson
+    , hintJson
     , moveResultJson
     , pushMoveJson
     , puzzleEntryJson
@@ -16,8 +17,8 @@ module Fixtures exposing
 
 As quatro primeiras são do puzzle 1. As quatro últimas (`*MoveJson` e
 `waitLossJson`) guardam `{"request": ..., "response": ...}` de uma jogada em
-estados montados à mão, com arqueiros, ameaças e todos os tipos de evento,
-que nenhum puzzle atual produz.
+estados montados à mão, com arqueiros, ameaças e todos os tipos de evento.
+`generatedPuzzleJson` é a resposta de `/api/generate` para a semente 1.
 
 O teste do backend extrai os blocos de texto deste arquivo e os compara com a
 API de verdade; por isso cada bloco é uma declaração de nível superior com a
@@ -863,5 +864,102 @@ winMoveJson =
       "threats": []
     }
   }
+}
+"""
+
+
+{-| `GET /api/generate?seed=1`: o puzzle que `generate/2` sorteia com a
+semente 1. Tem um arqueiro, então `threats` não é vazia. Se uma versão nova
+do SWI-Prolog mudar o sorteio, o teste do backend aponta a diferença e esta
+fixture precisa ser gravada de novo.
+-}
+generatedPuzzleJson : String
+generatedPuzzleJson =
+    """
+{
+  "game": {
+    "actions": [
+      {
+        "type": "wait"
+      },
+      {
+        "decree": {
+          "effect": "double",
+          "type": "push"
+        },
+        "type": "rewrite"
+      },
+      {
+        "decree": {
+          "effect": "reflect",
+          "type": "wall"
+        },
+        "type": "rewrite"
+      },
+      {
+        "direction": "down",
+        "type": "step"
+      },
+      {
+        "direction": "right",
+        "type": "step"
+      },
+      {
+        "direction": "up",
+        "type": "step"
+      }
+    ],
+    "state": {
+      "archers": [
+        {
+          "col": 2,
+          "direction": "up",
+          "row": 3
+        }
+      ],
+      "decrees": {
+        "push": "single",
+        "wall": "block"
+      },
+      "exit": {
+        "col": 0,
+        "row": 2
+      },
+      "knight": {
+        "col": 4,
+        "row": 4
+      },
+      "limit": 10,
+      "status": "playing",
+      "turn": 0,
+      "walls": [
+        {
+          "col": 4,
+          "direction": "down",
+          "row": 1
+        },
+        {
+          "col": 3,
+          "direction": "up",
+          "row": 4
+        }
+      ]
+    },
+    "threats": [
+      {
+        "col": 2,
+        "row": 0
+      },
+      {
+        "col": 2,
+        "row": 1
+      },
+      {
+        "col": 2,
+        "row": 2
+      }
+    ]
+  },
+  "seed": 1
 }
 """

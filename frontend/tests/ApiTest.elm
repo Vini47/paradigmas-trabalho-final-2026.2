@@ -454,6 +454,33 @@ fixturesTests =
 
                     Err message ->
                         Expect.fail message
+        , test "generatedPuzzleJson: semente 1, com um arqueiro e casas ameaçadas" <|
+            \_ ->
+                case decode Api.generatedPuzzleDecoder Fixtures.generatedPuzzleJson of
+                    Ok generated ->
+                        Expect.all
+                            [ \g -> Expect.equal 1 g.seed
+                            , \g -> Expect.equal (at 4 4) g.game.state.knight
+                            , \g -> Expect.equal (at 2 0) g.game.state.exit
+                            , \g -> Expect.equal [ { position = at 3 2, direction = Up } ] g.game.state.archers
+                            , \g -> Expect.equal ( 0, 10, Playing ) ( g.game.state.turn, g.game.state.limit, g.game.state.status )
+                            , \g -> Expect.equal [ at 0 2, at 1 2, at 2 2 ] g.game.threats
+                            , \g -> Expect.equal False (Castle.isLegal g.game (Step Left))
+                            ]
+                            generated
+
+                    Err message ->
+                        Expect.fail message
+        , test "generatedPuzzleDecoder recusa resposta sem seed" <|
+            \_ ->
+                decode Api.generatedPuzzleDecoder
+                    (String.replace "\"seed\": 1" "\"semente\": 1" Fixtures.generatedPuzzleJson)
+                    |> expectErrContaining "seed"
+        , test "generatedPuzzleDecoder recusa seed que não é inteira" <|
+            \_ ->
+                decode Api.generatedPuzzleDecoder
+                    (String.replace "\"seed\": 1" "\"seed\": \"1\"" Fixtures.generatedPuzzleJson)
+                    |> expectErr
         ]
 
 
