@@ -9,11 +9,12 @@
     -------------
     Uma partida inteira é um único termo:
 
-        state(Knight, Exit, Walls, Archers, Decrees, Turn, Limit, Status)
+        state(Knight, Exit, Walls, Archers, Shadow, Decrees, Turn, Limit, Status)
 
         Knight, Exit   posição Linha-Coluna, de 0 a 5 (linha 0 no topo)
         Walls          lista ordenada de wall(Pos, Dir)
         Archers        lista ordenada de archer(Pos, Dir)
+        Shadow         none, ou shadow(Pos): a sombra que espelha o cavaleiro
         Decrees        [wall-Efeito, push-Alcance]
         Turn, Limit    turno atual (começa em 0) e limite de turnos
         Status         playing | won | lost
@@ -49,6 +50,7 @@
             state_exit/2,       % +State, -Exit
             state_walls/2,      % +State, -Walls
             state_archers/2,    % +State, -Archers
+            state_shadow/2,     % +State, -Shadow
             state_decrees/2,    % +State, -Decrees
             state_turn/2,       % +State, -Turn
             state_limit/2,      % +State, -Limit
@@ -57,6 +59,7 @@
             set_knight/3,       % +State0, +Knight, -State
             set_walls/3,        % +State0, +Walls, -State
             set_archers/3,      % +State0, +Archers, -State
+            set_shadow/3,       % +State0, +Shadow, -State
             set_decrees/3,      % +State0, +Decrees, -State
             set_turn/3,         % +State0, +Turn, -State
             set_limit/3,        % +State0, +Limit, -State
@@ -155,8 +158,10 @@ decree_option(push, double).     % o empurrão desloca duas casas
 %   State é uma partida no turno 0, em andamento, com os decretos iniciais.
 %   sort/2 deixa as listas na ordem padrão do Prolog (por linha, depois por
 %   coluna), que é a forma canônica do estado.
+%   A sombra começa desligada (none). Um puzzle que queira a mecânica a liga
+%   com set_shadow/3; os demais seguem exatamente como antes.
 new_state(Knight, Exit, Walls, Archers, Limit,
-          state(Knight, Exit, SortedWalls, SortedArchers,
+          state(Knight, Exit, SortedWalls, SortedArchers, none,
                 [wall-block, push-single], 0, Limit, playing)) :-
     sort(Walls, SortedWalls),
     sort(Archers, SortedArchers).
@@ -165,24 +170,26 @@ new_state(Knight, Exit, Walls, Archers, Limit,
 %   "abre" o estado e devolve o campo pedido. Os outros módulos usam estes
 %   predicados em vez de escrever state(...) por extenso; assim, se um
 %   campo for acrescentado, só este arquivo muda.
-state_knight(state(Knight, _, _, _, _, _, _, _), Knight).
-state_exit(state(_, Exit, _, _, _, _, _, _), Exit).
-state_walls(state(_, _, Walls, _, _, _, _, _), Walls).
-state_archers(state(_, _, _, Archers, _, _, _, _), Archers).
-state_decrees(state(_, _, _, _, Decrees, _, _, _), Decrees).
-state_turn(state(_, _, _, _, _, Turn, _, _), Turn).
-state_limit(state(_, _, _, _, _, _, Limit, _), Limit).
-state_status(state(_, _, _, _, _, _, _, Status), Status).
+state_knight(state(Knight, _, _, _, _, _, _, _, _), Knight).
+state_exit(state(_, Exit, _, _, _, _, _, _, _), Exit).
+state_walls(state(_, _, Walls, _, _, _, _, _, _), Walls).
+state_archers(state(_, _, _, Archers, _, _, _, _, _), Archers).
+state_shadow(state(_, _, _, _, Shadow, _, _, _, _), Shadow).
+state_decrees(state(_, _, _, _, _, Decrees, _, _, _), Decrees).
+state_turn(state(_, _, _, _, _, _, Turn, _, _), Turn).
+state_limit(state(_, _, _, _, _, _, _, Limit, _), Limit).
+state_status(state(_, _, _, _, _, _, _, _, Status), Status).
 
 %   "Alteração". Em Prolog nada é modificado: cada predicado relaciona o
 %   estado antigo com um estado NOVO, igual em tudo menos em um campo.
-set_knight(state(_, E, W, A, D, T, L, S), Knight, state(Knight, E, W, A, D, T, L, S)).
-set_walls(state(K, E, _, A, D, T, L, S), Walls, state(K, E, Walls, A, D, T, L, S)).
-set_archers(state(K, E, W, _, D, T, L, S), Archers, state(K, E, W, Archers, D, T, L, S)).
-set_decrees(state(K, E, W, A, _, T, L, S), Decrees, state(K, E, W, A, Decrees, T, L, S)).
-set_turn(state(K, E, W, A, D, _, L, S), Turn, state(K, E, W, A, D, Turn, L, S)).
-set_limit(state(K, E, W, A, D, T, _, S), Limit, state(K, E, W, A, D, T, Limit, S)).
-set_status(state(K, E, W, A, D, T, L, _), Status, state(K, E, W, A, D, T, L, Status)).
+set_knight(state(_, E, W, A, Sh, D, T, L, S), Knight, state(Knight, E, W, A, Sh, D, T, L, S)).
+set_walls(state(K, E, _, A, Sh, D, T, L, S), Walls, state(K, E, Walls, A, Sh, D, T, L, S)).
+set_archers(state(K, E, W, _, Sh, D, T, L, S), Archers, state(K, E, W, Archers, Sh, D, T, L, S)).
+set_shadow(state(K, E, W, A, _, D, T, L, S), Shadow, state(K, E, W, A, Shadow, D, T, L, S)).
+set_decrees(state(K, E, W, A, Sh, _, T, L, S), Decrees, state(K, E, W, A, Sh, Decrees, T, L, S)).
+set_turn(state(K, E, W, A, Sh, D, _, L, S), Turn, state(K, E, W, A, Sh, D, Turn, L, S)).
+set_limit(state(K, E, W, A, Sh, D, T, _, S), Limit, state(K, E, W, A, Sh, D, T, Limit, S)).
+set_status(state(K, E, W, A, Sh, D, T, L, _), Status, state(K, E, W, A, Sh, D, T, L, Status)).
 
 
 /* =========================================================================
@@ -208,13 +215,13 @@ set_status(state(K, E, W, A, D, T, L, _), Status, state(K, E, W, A, D, T, L, Sta
 state_dict(State, Dict) :-
     nonvar(State),
     !,
-    State = state(Knight, Exit, Walls, Archers, Decrees, Turn, Limit, Status),
+    State = state(Knight, Exit, Walls, Archers, Shadow, Decrees, Turn, Limit, Status),
     pos_to_dict(Knight, KnightDict),
     pos_to_dict(Exit, ExitDict),
     maplist(piece_to_dict, Walls, WallDicts),
     maplist(piece_to_dict, Archers, ArcherDicts),
     Decrees = [wall-WallEffect, push-PushEffect],
-    Dict = _{ knight: KnightDict,
+    Base = _{ knight: KnightDict,
               exit: ExitDict,
               walls: WallDicts,
               archers: ArcherDicts,
@@ -222,7 +229,8 @@ state_dict(State, Dict) :-
               turn: Turn,
               limit: Limit,
               status: Status
-            }.
+            },
+    shadow_dict(Shadow, Base, Dict).
 state_dict(State, Dict) :-
     is_dict(Dict),
     get_dict(knight, Dict, KnightDict),
@@ -233,6 +241,7 @@ state_dict(State, Dict) :-
     maplist(dict_to_piece(wall), WallDicts, Walls),
     get_dict(archers, Dict, ArcherDicts),
     maplist(dict_to_piece(archer), ArcherDicts, Archers),
+    dict_shadow(Dict, Shadow),
     get_dict(decrees, Dict, DecreesDict),
     dict_to_decree(DecreesDict, wall, WallEffect),
     dict_to_decree(DecreesDict, push, PushEffect),
@@ -245,8 +254,29 @@ state_dict(State, Dict) :-
     memberchk(Status, [playing, won, lost]),
     sort(Walls, SortedWalls),
     sort(Archers, SortedArchers),
-    State = state(Knight, Exit, SortedWalls, SortedArchers,
+    State = state(Knight, Exit, SortedWalls, SortedArchers, Shadow,
                   [wall-WallEffect, push-PushEffect], Turn, Limit, Status).
+
+%!  shadow_dict(+Shadow, +BaseDict, -Dict) is det.
+%
+%   Acrescenta a chave "shadow" ao dict SÓ quando há sombra. Sem sombra a
+%   chave fica de fora, então o JSON de um estado sem sombra é idêntico ao
+%   de antes da mecânica: o campo é opcional e não quebra quem já lê a API.
+shadow_dict(none, Dict, Dict).
+shadow_dict(shadow(Pos), Base, Dict) :-
+    pos_to_dict(Pos, PosDict),
+    put_dict(shadow, Base, PosDict, Dict).
+
+%!  dict_shadow(+Dict, -Shadow) is semidet.
+%
+%   Lê a sombra do dict: a chave ausente é none; presente, tem de ser uma
+%   posição válida (dict_to_pos recusa casas fora do tabuleiro).
+dict_shadow(Dict, Shadow) :-
+    (   get_dict(shadow, Dict, PosDict)
+    ->  dict_to_pos(PosDict, Pos),
+        Shadow = shadow(Pos)
+    ;   Shadow = none
+    ).
 
 pos_to_dict(Row-Col, _{row: Row, col: Col}).
 
@@ -355,6 +385,9 @@ event_dict(archer_removed(At), _{type: archer_removed, at: AtDict}) :-
 event_dict(arrow_fired(From, Path), _{type: arrow_fired, from: FromDict, path: PathDicts}) :-
     pos_to_dict(From, FromDict),
     maplist(pos_to_dict, Path, PathDicts).
+event_dict(shadow_moved(From, To), _{type: shadow_moved, from: FromDict, to: ToDict}) :-
+    pos_to_dict(From, FromDict),
+    pos_to_dict(To, ToDict).
 
 
 /* =========================================================================
