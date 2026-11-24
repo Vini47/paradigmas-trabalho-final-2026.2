@@ -91,6 +91,30 @@ test(generated_puzzle_round_trips_as_json) :-
     state_dict(Back, Dict),
     Back == State.
 
+%   O gerador liga a sombra (Eco) em parte dos puzzles: a semente 5 traz a
+%   mecânica e a semente 1 não. As sementes dependem do gerador aleatório do
+%   SWI-Prolog; se ele mudar, basta reescolher duas.
+test(some_seeds_add_a_shadow) :-
+    generate(5, State),
+    state_shadow(State, shadow(_)).
+
+test(other_seeds_have_no_shadow) :-
+    generate(1, State),
+    state_shadow(State, none).
+
+%   Um puzzle gerado COM sombra continua resolvível, e a sombra fica numa casa
+%   livre (distinta do cavaleiro, da saída e das demais peças).
+test(a_generated_shadow_puzzle_is_solvable) :-
+    generate(5, State),
+    state_shadow(State, shadow(Pos)),
+    in_bounds(Pos),
+    \+ occupied(State, Pos),
+    state_knight(State, Knight), Pos \== Knight,
+    state_exit(State, Exit), Pos \== Exit,
+    solve(State, Actions),
+    replay(State, Actions, Final),
+    state_status(Final, won).
+
 test(seed_must_be_an_integer, error(type_error(integer, abc))) :-
     generate(abc, _).
 

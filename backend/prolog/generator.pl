@@ -55,6 +55,7 @@ max_search_turns(10).       % profundidade máxima da busca em cada um
 min_exit_distance(5).       % distância mínima entre cavaleiro e saída
 wall_count(2, 4).           % mínimo e máximo de muralhas
 archer_count(0, 2).         % mínimo e máximo de arqueiros
+shadow_chance(30).          % % dos sorteios que ganham uma sombra (Eco)
 max_shortest_solutions(100).
 turn_slack(3).              % turnos de folga além da menor solução
 
@@ -81,10 +82,11 @@ generate(Seed, State) :-
 
 %!  random_board(-Board) is det.
 %
-%   Board é board(Knight, Exit, Walls, Archers): peças em casas distintas,
-%   com a saída longe o bastante do cavaleiro. Cada sorteio tira a casa
-%   escolhida da lista de casas livres, então duas peças nunca coincidem.
-random_board(board(Knight, Exit, Walls, Archers)) :-
+%   Board é board(Knight, Exit, Walls, Archers, Shadow): peças em casas
+%   distintas, com a saída longe o bastante do cavaleiro. Cada sorteio tira a
+%   casa escolhida da lista de casas livres, então duas peças nunca coincidem.
+%   A sombra entra numa das casas que sobraram, em parte dos sorteios.
+random_board(board(Knight, Exit, Walls, Archers, Shadow)) :-
     findall(Pos, in_bounds(Pos), Cells),
     pick_cell(Cells, Knight, Free1),
     min_exit_distance(MinDistance),
@@ -96,7 +98,23 @@ random_board(board(Knight, Exit, Walls, Archers)) :-
     pick_pieces(WallCount, wall, Free2, Free3, Walls),
     archer_count(MinArchers, MaxArchers),
     random_between(MinArchers, MaxArchers, ArcherCount),
-    pick_pieces(ArcherCount, archer, Free3, _Free, Archers).
+    pick_pieces(ArcherCount, archer, Free3, Free4, Archers),
+    maybe_shadow(Free4, Shadow).
+
+%!  maybe_shadow(+Free, -Shadow) is det.
+%
+%   Em cerca de shadow_chance/1 por cento dos sorteios, a sombra (Eco) entra
+%   numa casa livre; nos demais, Shadow é none. Assim parte dos puzzles
+%   gerados usa a mecânica e os outros seguem iguais aos de antes.
+maybe_shadow(Free, Shadow) :-
+    shadow_chance(Chance),
+    random_between(1, 100, Roll),
+    (   Roll =< Chance,
+        Free \== []
+    ->  random_member(Pos, Free),
+        Shadow = shadow(Pos)
+    ;   Shadow = none
+    ).
 
 %!  pick_cell(+Free0, -Cell, -Free) is det.
 pick_cell(Free0, Cell, Free) :-
@@ -134,9 +152,10 @@ distance(Row0-Col0, Row-Col, Distance) :-
 %
 %   State é o puzzle de Board, se Board passa nos três critérios do
 %   cabeçalho.
-accept(board(Knight, Exit, Walls, Archers), State) :-
+accept(board(Knight, Exit, Walls, Archers, Shadow), State) :-
     max_search_turns(SearchTurns),
-    new_state(Knight, Exit, Walls, Archers, SearchTurns, Trial),
+    new_state(Knight, Exit, Walls, Archers, SearchTurns, Trial0),
+    set_shadow(Trial0, Shadow, Trial),
     solve(Trial, Actions),
     length(Actions, Length),
     distance(Knight, Exit, Distance),

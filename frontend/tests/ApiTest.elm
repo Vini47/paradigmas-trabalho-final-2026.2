@@ -458,18 +458,19 @@ fixturesTests =
 
                     Err message ->
                         Expect.fail message
-        , test "generatedPuzzleJson: semente 1, com um arqueiro e casas ameaçadas" <|
+        , test "generatedPuzzleJson: semente 1, com arqueiros e casas ameaçadas" <|
             \_ ->
                 case decode Api.generatedPuzzleDecoder Fixtures.generatedPuzzleJson of
                     Ok generated ->
                         Expect.all
                             [ \g -> Expect.equal 1 g.seed
-                            , \g -> Expect.equal (at 4 4) g.game.state.knight
+                            , \g -> Expect.equal (at 5 4) g.game.state.knight
                             , \g -> Expect.equal (at 2 0) g.game.state.exit
-                            , \g -> Expect.equal [ { position = at 3 2, direction = Up } ] g.game.state.archers
-                            , \g -> Expect.equal ( 0, 10, Playing ) ( g.game.state.turn, g.game.state.limit, g.game.state.status )
-                            , \g -> Expect.equal [ at 0 2, at 1 2, at 2 2 ] g.game.threats
-                            , \g -> Expect.equal False (Castle.isLegal g.game (Step Left))
+                            , \g -> Expect.equal [ { position = at 2 3, direction = Down }, { position = at 3 3, direction = Down } ] g.game.state.archers
+                            , \g -> Expect.equal Nothing g.game.state.shadow
+                            , \g -> Expect.equal ( 0, 12, Playing ) ( g.game.state.turn, g.game.state.limit, g.game.state.status )
+                            , \g -> Expect.equal [ at 4 3, at 5 3 ] g.game.threats
+                            , \g -> Expect.equal False (Castle.isLegal g.game (Step Down))
                             ]
                             generated
 

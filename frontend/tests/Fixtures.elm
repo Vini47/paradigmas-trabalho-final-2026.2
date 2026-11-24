@@ -869,7 +869,7 @@ winMoveJson =
 
 
 {-| `GET /api/generate?seed=1`: o puzzle que `generate/2` sorteia com a
-semente 1. Tem um arqueiro, então `threats` não é vazia. Se uma versão nova
+semente 1. Tem arqueiros, então `threats` não é vazia. Se uma versão nova
 do SWI-Prolog mudar o sorteio, o teste do backend aponta a diferença e esta
 fixture precisa ser gravada de novo.
 -}
@@ -897,7 +897,7 @@ generatedPuzzleJson =
         "type": "rewrite"
       },
       {
-        "direction": "down",
+        "direction": "left",
         "type": "step"
       },
       {
@@ -912,8 +912,13 @@ generatedPuzzleJson =
     "state": {
       "archers": [
         {
-          "col": 2,
-          "direction": "up",
+          "col": 3,
+          "direction": "down",
+          "row": 2
+        },
+        {
+          "col": 3,
+          "direction": "down",
           "row": 3
         }
       ],
@@ -927,36 +932,32 @@ generatedPuzzleJson =
       },
       "knight": {
         "col": 4,
-        "row": 4
+        "row": 5
       },
-      "limit": 10,
+      "limit": 12,
       "status": "playing",
       "turn": 0,
       "walls": [
         {
-          "col": 4,
-          "direction": "down",
-          "row": 1
+          "col": 1,
+          "direction": "up",
+          "row": 3
         },
         {
-          "col": 3,
-          "direction": "up",
+          "col": 5,
+          "direction": "down",
           "row": 4
         }
       ]
     },
     "threats": [
       {
-        "col": 2,
-        "row": 0
+        "col": 3,
+        "row": 4
       },
       {
-        "col": 2,
-        "row": 1
-      },
-      {
-        "col": 2,
-        "row": 2
+        "col": 3,
+        "row": 5
       }
     ]
   },
