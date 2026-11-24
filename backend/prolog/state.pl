@@ -66,7 +66,8 @@
             action_dict/2,      % ?Action, ?Dict
             event_dict/2,       % +Event, -Dict
             % puzzles
-            puzzle/2            % ?Id, -State
+            puzzle/2,           % ?Id, -State
+            puzzle/3            % ?Id, ?Name, -State
           ]).
 
 :- use_module(library(lists)).
@@ -357,99 +358,45 @@ event_dict(arrow_fired(From, Path), _{type: arrow_fired, from: FromDict, path: P
 
 
 /* =========================================================================
-   5. PUZZLES
+   5. FASES MANUAIS
    =========================================================================
 
-   Os puzzles 1 a 3 só têm muralhas e testam a movimentação e a busca. Os
-   puzzles 4 e 5 trazem arqueiros e só se resolvem com as regras do
-   tactics.pl: o 4 exige reescrever um decreto e o 5 exige empurrar.
-
-   Legenda dos desenhos: C cavaleiro, S saída, M muralha, A arqueiro (a
-   seta indica a direção inicial da muralha ou para onde o arqueiro
-   atira), . casa vazia.
+   As cinco fases têm nome, limite igual à solução mínima e são verificadas
+   por analysis.pl. puzzle/2 continua disponível para os consumidores antigos.
 */
 
 %!  puzzle(?Id, -State) is nondet.
+%!  puzzle(?Id, ?Name, -State) is nondet.
 
-%   1. Pátio: uma muralha sobe e desce na coluna do meio e sai do caminho
-%      antes de o cavaleiro chegar. Basta atravessar: 5 jogadas.
-%
-%        . . . . . .
-%        . . . . . .
-%        . . . . . .
-%        . . . . . .
-%        . . . . . .
-%        C . . M^ . S
-puzzle(1, State) :-
-    new_state(5-0, 5-5, [wall(5-3, up)], [], 8, State).
+%   1. Empurrar o arqueiro contra a muralha abre o corredor.
+puzzle(1, 'O Empurrão Decisivo', State) :-
+    new_state(2-1, 2-4, [wall(2-3, up)], [archer(2-2, up)], 4, State).
 
-%   2. Guardas: duas muralhas cercam o cavaleiro e duas cercam a saída. O
-%      caminho mais curto tem 10 passos, mas elas o fecham; a menor solução
-%      tem 13 jogadas, com uma espera e um passo para trás.
-%
-%        . . . . <M S
-%        . . . . . Mv
-%        . . . . . .
-%        . . . . . .
-%        M^ . . . . .
-%        C M> . . . .
-puzzle(2, State) :-
-    new_state(5-0, 0-5,
-              [wall(4-0, up), wall(5-1, right), wall(1-5, down), wall(0-4, left)],
-              [], 16, State).
+%   2. Reescrever um decreto e empurrar um arqueiro são indispensáveis.
+puzzle(2, 'O Decreto da Torre', State) :-
+    new_state(0-2, 3-3,
+              [wall(1-0, right), wall(2-0, down)],
+              [archer(1-2, right), archer(5-1, left)],
+              6, State).
 
-%   3. Portão: cinco muralhas enfileiradas fecham a linha 2 e deixam uma
-%      única brecha, que anda para a esquerda a cada dois turnos. A saída
-%      está a 5 passos, mas é preciso ir até a brecha e esperar por ela: a
-%      menor solução tem 10 jogadas.
-%
-%        S . . . . .
-%        . . . . . .
-%        M> M> M> M> M> .
-%        . . . . . .
-%        . . . . . .
-%        C . . . . .
-puzzle(3, State) :-
-    new_state(5-0, 0-0,
-              [wall(2-0, right), wall(2-1, right), wall(2-2, right),
-               wall(2-3, right), wall(2-4, right)],
-              [], 14, State).
+%   3. O corredor invertido também exige remover o arqueiro com um empurrão.
+puzzle(3, 'O Corredor Espelhado', State) :-
+    new_state(3-4, 3-1, [wall(3-2, down)], [archer(3-3, down)], 4, State).
 
-%   4. Espelho: o arqueiro do alto atira ao longo da linha 0 e ameaça a
-%      saída. O de baixo atira contra uma muralha presa entre ele e a
-%      borda; com o decreto "block" a flecha para ali. Reescrevendo as
-%      muralhas para "reflect", essa flecha vira para cima, sobe a coluna 1
-%      e elimina o arqueiro do alto. A menor solução tem 11 jogadas, uma
-%      delas a reescrita.
-%
-%        . A> . . . S
-%        . . . . . .
-%        . . . . . .
-%        . . . . . .
-%        <M <A . . . .
-%        C . . . . .
-puzzle(4, State) :-
-    new_state(5-0, 0-5,
-              [wall(4-0, left)],
-              [archer(0-1, right), archer(4-1, left)],
-              14, State).
+%   4. Reescrever as muralhas para "reflect" vira a flecha de um arqueiro
+%      contra outro e abre o caminho até a saída.
+puzzle(4, 'O Espelho da Muralha', State) :-
+    new_state(4-4, 1-1,
+              [wall(1-5, right), wall(4-3, right), wall(5-4, left)],
+              [archer(0-5, up), archer(2-5, down), archer(3-3, up)],
+              7, State).
 
-%   5. Escudo: muralhas presas fecham a linha 2, e a única brecha está
-%      ocupada por um arqueiro que atira para cima. No alto, outro arqueiro
-%      ameaça a linha 0 e a saída. Empurrar o arqueiro da brecha abre a
-%      passagem; empurrá-lo de novo o leva para a linha 0, onde ele vira
-%      escudo, porque uma flecha para no primeiro arqueiro que encontra. A
-%      menor solução tem 12 jogadas, duas delas empurrões.
-%
-%        A> . . . . S
-%        . . . . . .
-%        <M <M A^ M> M> M>
-%        . . . . . .
-%        . . . . . .
-%        C . . . . .
-puzzle(5, State) :-
-    new_state(5-0, 0-5,
-              [wall(2-0, left), wall(2-1, left), wall(2-3, right),
-               wall(2-4, right), wall(2-5, right)],
-              [archer(0-0, right), archer(2-2, up)],
-              14, State).
+%   5. Um longo desvio que só fecha empurrando um arqueiro para fora da
+%      linha de tiro no momento certo.
+puzzle(5, 'O Escudo Empurrado', State) :-
+    new_state(1-0, 4-5, [wall(1-2, right)],
+              [archer(2-4, left), archer(5-3, right)],
+              9, State).
+
+puzzle(Id, State) :-
+    puzzle(Id, _Name, State).

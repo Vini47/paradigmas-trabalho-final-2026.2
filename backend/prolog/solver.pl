@@ -48,17 +48,17 @@
 */
 
 :- module(solver,
-          [ solve/2,            % +State, -Actions
-            count_solutions/3   % +State, +MaxLength, -Count
+          [ solve/2,                % +State, -Actions
+            turns_left/2,           % +State, -Turns
+            with_turns_left/3,      % +State0, +Turns, -State
+            rebase/2                % +State0, -State
           ]).
 
-:- use_module(library(aggregate)).
 :- use_module(state).
 :- use_module(engine).
 
-%   Tabling de winnable/1 e de wins/2 (veja "Estados repetidos" acima).
+%   Tabling de winnable/1 (veja "Estados repetidos" acima).
 :- table winnable/1.
-:- table wins/2.
 
 %!  solve(+State, -Actions) is semidet.
 %
@@ -111,62 +111,6 @@ winning_actions(State, [Action | Actions]) :-
     winnable(Rebased),
     !,
     winning_actions(Rebased, Actions).
-
-
-/* =========================================================================
-   CONTAGEM DE SOLUÇÕES
-   =========================================================================
-
-   count_solutions/3 usa a mesma definição recursiva de winnable/1, mas em
-   vez de perguntar "existe uma jogada que leva à vitória?" pergunta
-   "quantas sequências levam à vitória?":
-
-       numa partida vencida, há exatamente uma sequência (a vazia);
-       nas outras, é a soma das sequências de cada estado seguinte.
-
-   Uma partida perdida soma 0, porque move/3 não aceita mais jogadas. Com
-   o tabling, cada estado é contado uma vez só, mesmo que muitos caminhos
-   passem por ele: sem a tabela, a contagem cresceria exponencialmente.
-*/
-
-%!  count_solutions(+State, +MaxLength, -Count) is det.
-%
-%   Count é o número de sequências de ações DIFERENTES, com no máximo
-%   MaxLength jogadas, que vencem a partida a partir de State. O limite de
-%   turnos da partida também vale: se restam menos turnos que MaxLength,
-%   valem os turnos que restam. Partida encerrada tem 0 soluções.
-%
-%   Com MaxLength igual ao tamanho da solução de solve/2, Count diz
-%   quantas soluções MÍNIMAS existem: 1 significa um caminho único.
-count_solutions(State, MaxLength, Count) :-
-    must_be(nonneg, MaxLength),
-    (   state_status(State, playing)
-    ->  turns_left(State, Left),
-        Depth is min(Left, MaxLength),
-        (   Depth =:= 0
-        ->  Count = 0               % sem jogadas, não há como vencer
-        ;   abolish_all_tables,
-            with_turns_left(State, Depth, ShortGame),
-            wins(ShortGame, Count)
-        )
-    ;   Count = 0
-    ).
-
-%!  wins(+State, -Count) is det.
-%
-%   Count é o número de sequências que vencem State com os turnos que
-%   restam nele. Os turnos restantes caem a cada jogada, então a recursão
-%   nunca volta a um estado da própria pilha.
-wins(State, Count) :-
-    (   state_status(State, won)
-    ->  Count = 1
-    ;   aggregate_all(sum(C), next_wins(State, C), Count)
-    ).
-
-next_wins(State, Count) :-
-    move(State, _Action, Next),
-    rebase(Next, Rebased),
-    wins(Rebased, Count).
 
 
 /* =========================================================================

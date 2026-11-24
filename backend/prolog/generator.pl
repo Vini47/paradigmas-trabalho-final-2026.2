@@ -18,7 +18,8 @@
       2. não é trivial: a menor solução é MAIOR que a distância entre o
          cavaleiro e a saída, ou seja, as peças obrigam a desviar ou a
          esperar;
-      3. exige precisão: há poucas soluções mínimas (count_solutions/3).
+      3. exige precisão: há poucas soluções mínimas (count_solutions/3,
+         de analysis.pl).
 
     O limite de turnos do puzzle gerado é o tamanho da menor solução mais
     uma folga, como nos puzzles feitos à mão.
@@ -45,6 +46,7 @@
 :- use_module(library(random)).
 :- use_module(state).
 :- use_module(solver).
+:- use_module(analysis).
 
 %   Parâmetros do sorteio. Ficam em fatos para serem lidos e ajustados num
 %   lugar só.
@@ -139,8 +141,9 @@ accept(board(Knight, Exit, Walls, Archers), State) :-
     length(Actions, Length),
     distance(Knight, Exit, Distance),
     Length > Distance,
-    count_solutions(Trial, Length, Count),
     max_shortest_solutions(MaxCount),
+    Cap is MaxCount + 1,                % contar além do teto não muda nada
+    count_solutions(Trial, Cap, Count),
     Count =< MaxCount,
     turn_slack(Slack),
     Limit is Length + Slack,

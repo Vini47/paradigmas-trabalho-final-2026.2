@@ -28,7 +28,7 @@ triplas.
 -}
 
 
-{-| `GET /api/puzzles`: o primeiro elemento da lista (puzzle 1).
+{-| `GET /api/puzzles`: a primeira fase, com nome e partida inicial.
 -}
 puzzleEntryJson : String
 puzzleEntryJson =
@@ -38,6 +38,10 @@ puzzleEntryJson =
     "actions": [
       {
         "type": "wait"
+      },
+      {
+        "direction": "right",
+        "type": "push"
       },
       {
         "decree": {
@@ -54,7 +58,11 @@ puzzleEntryJson =
         "type": "rewrite"
       },
       {
-        "direction": "right",
+        "direction": "down",
+        "type": "step"
+      },
+      {
+        "direction": "left",
         "type": "step"
       },
       {
@@ -63,38 +71,54 @@ puzzleEntryJson =
       }
     ],
     "state": {
-      "archers": [],
+      "archers": [
+        {
+          "col": 2,
+          "direction": "up",
+          "row": 2
+        }
+      ],
       "decrees": {
         "push": "single",
         "wall": "block"
       },
       "exit": {
-        "col": 5,
-        "row": 5
+        "col": 4,
+        "row": 2
       },
       "knight": {
-        "col": 0,
-        "row": 5
+        "col": 1,
+        "row": 2
       },
-      "limit": 8,
+      "limit": 4,
       "status": "playing",
       "turn": 0,
       "walls": [
         {
           "col": 3,
           "direction": "up",
-          "row": 5
+          "row": 2
         }
       ]
     },
-    "threats": []
+    "threats": [
+      {
+        "col": 2,
+        "row": 0
+      },
+      {
+        "col": 2,
+        "row": 1
+      }
+    ]
   },
-  "id": 1
+  "id": 1,
+  "name": "O Empurrão Decisivo"
 }
     """
 
 
-{-| `POST /api/move` no puzzle 1 inicial com a ação `step right`.
+{-| `POST /api/move` na primeira fase com a ação `push right`.
 -}
 moveResultJson : String
 moveResultJson =
@@ -102,24 +126,20 @@ moveResultJson =
 {
   "events": [
     {
-      "from": {
-        "col": 0,
-        "row": 5
+      "at": {
+        "col": 2,
+        "row": 2
       },
-      "to": {
-        "col": 1,
-        "row": 5
-      },
-      "type": "knight_moved"
+      "type": "archer_removed"
     },
     {
       "from": {
         "col": 3,
-        "row": 5
+        "row": 2
       },
       "to": {
         "col": 3,
-        "row": 4
+        "row": 1
       },
       "type": "wall_moved"
     }
@@ -144,6 +164,10 @@ moveResultJson =
         "type": "rewrite"
       },
       {
+        "direction": "down",
+        "type": "step"
+      },
+      {
         "direction": "left",
         "type": "step"
       },
@@ -163,21 +187,21 @@ moveResultJson =
         "wall": "block"
       },
       "exit": {
-        "col": 5,
-        "row": 5
+        "col": 4,
+        "row": 2
       },
       "knight": {
         "col": 1,
-        "row": 5
+        "row": 2
       },
-      "limit": 8,
+      "limit": 4,
       "status": "playing",
       "turn": 1,
       "walls": [
         {
           "col": 3,
           "direction": "up",
-          "row": 4
+          "row": 1
         }
       ]
     },
@@ -187,7 +211,7 @@ moveResultJson =
     """
 
 
-{-| `POST /api/solve` no puzzle 1 inicial.
+{-| `POST /api/solve` na primeira fase.
 -}
 solutionJson : String
 solutionJson =
@@ -196,11 +220,7 @@ solutionJson =
   "actions": [
     {
       "direction": "right",
-      "type": "step"
-    },
-    {
-      "direction": "right",
-      "type": "step"
+      "type": "push"
     },
     {
       "direction": "right",
@@ -219,7 +239,7 @@ solutionJson =
     """
 
 
-{-| `POST /api/hint` no puzzle 1 inicial.
+{-| `POST /api/hint` na primeira fase.
 -}
 hintJson : String
 hintJson =
@@ -227,9 +247,9 @@ hintJson =
 {
   "action": {
     "direction": "right",
-    "type": "step"
+    "type": "push"
   },
-  "reason": "Ande para a direita: é o próximo passo do caminho mais curto até a saída. Caminho mais curto: 5 jogada(s)."
+  "reason": "Empurre para a direita: o arqueiro é esmagado contra uma muralha ou outro arqueiro. Caminho mais curto: 4 jogada(s)."
 }
     """
 

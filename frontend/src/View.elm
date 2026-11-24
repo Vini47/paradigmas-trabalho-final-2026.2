@@ -1,9 +1,11 @@
 module View exposing
-    ( actions
+    ( PadMode(..)
+    , actions
     , board
     , events
     , hint
     , outcome
+    , pad
     , solution
     , status
     )
@@ -28,7 +30,7 @@ desligados com `classList`, que recebe pares (classe, condição).
 import Api
 import Castle
     exposing
-        ( Action
+        ( Action(..)
         , Decree(..)
         , Direction(..)
         , Event(..)
@@ -37,6 +39,7 @@ import Castle
         , Piece(..)
         , Position
         , Status(..)
+        , WallEffect(..)
         )
 import Html exposing (Html, button, div, li, ol, p, progress, span, text, ul)
 import Html.Attributes as Attr exposing (attribute, class, classList, disabled, value)
@@ -79,7 +82,12 @@ board maybeGame turnEvents =
 
 viewBoard : Game -> List Event -> Html msg
 viewBoard game turnEvents =
-    div [ class "board", attribute "role" "group", attribute "aria-label" "Tabuleiro" ]
+    div
+        [ class "board"
+        , classList [ ( "board--reflect", game.state.decrees.wall == Reflect ) ]
+        , attribute "role" "group"
+        , attribute "aria-label" "Tabuleiro"
+        ]
         (List.map (\position -> viewCell game (cellMarks game turnEvents position) position) Castle.allPositions
             ++ [ viewBanner game.state.status ]
         )
@@ -437,6 +445,7 @@ status game turnEvents =
     div [ class "turn-status" ]
         [ span [ class "turn-status-title" ]
             [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
+        , turnPips game
         , progress
             [ class "turn-progress"
             , value (String.fromInt game.state.turn)
@@ -456,6 +465,37 @@ status game turnEvents =
               )
             ]
         ]
+
+
+turnPips : Game -> Html msg
+turnPips game =
+    div
+        [ class "pips"
+        , attribute "role" "list"
+        , attribute "aria-label"
+            ("Turnos usados: " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit)
+        ]
+        (List.map
+            (\turn ->
+                span
+                    [ class "pip"
+                    , classList [ ( "pip--on", turn <= game.state.turn ) ]
+                    , attribute "role" "listitem"
+                    , attribute "aria-label"
+                        ("Turno "
+                            ++ String.fromInt turn
+                            ++ (if turn <= game.state.turn then
+                                    ", usado"
+
+                                else
+                                    ", disponível"
+                               )
+                        )
+                    ]
+                    []
+            )
+            (List.range 1 game.state.limit)
+        )
 
 
 viewDecree : String -> Bool -> Decree -> Html msg
@@ -525,11 +565,91 @@ viewAction locked onAction action =
         [ text (Castle.actionLabel action) ]
 
 
-hint : Api.Hint -> Html msg
-hint given =
+type PadMode
+    = WalkMode
+    | PushMode
+
+
+pad :
+    { mode : PadMode
+    , locked : Bool
+    , legal : List Action
+    , onMode : PadMode -> msg
+    , onAction : Action -> msg
+    }
+    -> Html msg
+pad options =
+    let
+        modeButton mode label =
+            button
+                [ class "pad-key"
+                , classList [ ( "pad-mode--active", options.mode == mode ) ]
+                , disabled options.locked
+                , onClick (options.onMode mode)
+                ]
+                [ text label ]
+
+        padAction extraClass action label ariaLabel =
+            button
+                [ class "pad-key"
+                , class extraClass
+                , disabled (options.locked || not (List.member action options.legal))
+                , onClick (options.onAction action)
+                , attribute "aria-label" ariaLabel
+                ]
+                [ text label ]
+
+        directional direction symbol label =
+            padAction ""
+                (case options.mode of
+                    WalkMode ->
+                        Step direction
+
+                    PushMode ->
+                        Push direction
+                )
+                symbol
+                (label
+                    ++ (case options.mode of
+                            WalkMode ->
+                                " (andar)"
+
+                            PushMode ->
+                                " (empurrar)"
+                       )
+                )
+    in
+    div [ class "pad-area" ]
+        [ span [ class "panel-label" ] [ text "Controles direcionais" ]
+        , div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
+            [ modeButton WalkMode "Andar"
+            , modeButton PushMode "Empurrar"
+            ]
+        , div [ class "pad" ]
+            [ span [] []
+            , directional Up "↑" "Cima"
+            , span [] []
+            , directional Left "←" "Esquerda"
+            , padAction "pad-key--wait" Wait "Esperar" "Esperar um turno"
+            , directional Right "→" "Direita"
+            , span [] []
+            , directional Down "↓" "Baixo"
+            , span [] []
+            ]
+        ]
+
+
+hint : { locked : Bool, onApply : Action -> msg } -> Api.Hint -> Html msg
+hint options given =
     div [ class "note" ]
         [ span [ class "panel-label" ] [ text "Dica" ]
         , p [] [ text (Castle.actionLabel given.action ++ ". " ++ given.reason) ]
+        , button
+            [ class "action-button action-button--hint"
+            , disabled options.locked
+            , onClick (options.onApply given.action)
+            ]
+            [ text "Aplicar dica" ]
         ]
 
 

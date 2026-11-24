@@ -69,10 +69,11 @@ import Json.Encode as Encode
 -- RESPOSTAS
 
 
-{-| Um puzzle da lista: seu número e a partida inicial.
+{-| Uma fase da lista: seu número, nome e partida inicial.
 -}
 type alias PuzzleEntry =
     { id : Int
+    , name : String
     , game : Game
     }
 
@@ -314,8 +315,9 @@ badStatus status body =
 
 puzzleEntryDecoder : Decoder PuzzleEntry
 puzzleEntryDecoder =
-    Decode.map2 PuzzleEntry
+    Decode.map3 PuzzleEntry
         (Decode.field "id" Decode.int)
+        (Decode.field "name" Decode.string)
         (Decode.field "game" gameDecoder)
 
 

@@ -11,6 +11,7 @@
 :- use_module(state).
 :- use_module(engine).
 :- use_module(solver).
+:- use_module(analysis).
 :- use_module(generator).
 :- use_module(library(plunit)).
 :- use_module(library(lists)).
@@ -80,7 +81,7 @@ test(limit_and_shortest_solutions) :-
              length(Actions, Length),
              state_limit(State, Limit),
              Limit =:= Length + 3,
-             count_solutions(State, Length, Count),
+             count_solutions(State, 101, Count),
              between(1, 100, Count) )).
 
 %   O puzzle gerado passa pela conversão JSON da API, ida e volta.

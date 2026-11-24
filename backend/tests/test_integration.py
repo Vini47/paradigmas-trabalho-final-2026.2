@@ -52,7 +52,7 @@ def test_following_hints_wins_a_guarded_exit():
 
 
 def test_waiting_until_the_limit_loses_the_game():
-    # Puzzle 1 tem limite de 8 turnos. Esperar em todos eles perde a partida,
+    # A fase 1 tem limite de 4 turnos. Esperar em todos eles perde a partida,
     # e só o último turno traz o evento de derrota.
     state = client.get("/api/puzzles").json()[0]["game"]["state"]
     for turn in range(1, state["limit"] + 1):
@@ -96,23 +96,25 @@ def play_solution(puzzle_id: int) -> tuple[dict, list[dict]]:
 
 
 def test_puzzle_4_is_won_by_rewriting_a_decree():
-    # Espelho: com as muralhas refletindo, a flecha de baixo sobe a coluna 1
-    # e elimina o arqueiro que guarda a saída.
+    # Espelho da Muralha: com as muralhas refletindo, as flechas desviadas
+    # eliminam dois arqueiros e o caminho até a saída fica livre.
     state, events = play_solution(4)
     assert state["status"] == "won"
     assert {"type": "decree_rewritten", "decree": {"type": "wall", "effect": "reflect"}} in events
-    assert {"type": "archer_removed", "at": {"row": 0, "col": 1}} in events
+    removed = [e["at"] for e in events if e["type"] == "archer_removed"]
+    assert removed == [{"row": 2, "col": 5}, {"row": 3, "col": 3}]
     assert state["decrees"]["wall"] == "reflect"
 
 
 def test_puzzle_5_is_won_by_pushing_an_archer():
-    # Escudo: o arqueiro da brecha é empurrado duas vezes e termina na
-    # linha 0, entre o outro arqueiro e a saída.
+    # Escudo Empurrado: o arqueiro do caminho é empurrado uma casa para
+    # baixo e o cavaleiro passa por onde ele estava.
     state, events = play_solution(5)
     assert state["status"] == "won"
     pushes = [e for e in events if e["type"] == "archer_pushed"]
-    assert pushes[-1]["to"] == {"row": 0, "col": 2}
-    assert {"row": 0, "col": 2, "direction": "up"} in state["archers"]
+    assert pushes == [
+        {"type": "archer_pushed", "from": {"row": 2, "col": 4}, "to": {"row": 3, "col": 4}}
+    ]
 
 
 @pytest.mark.parametrize("seed", [1, 2])

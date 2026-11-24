@@ -78,7 +78,7 @@ slow_state(State) :-
            Walls),
     new_state(5-0, 0-0, Walls, [], 40, State).
 
-%   Puzzle 2 com limite curto: a menor solução tem 13 jogadas.
+%   Fase 2 com limite curto: a menor solução tem 6 jogadas.
 short_limit_state(State) :-
     puzzle(2, State0),
     set_limit(State0, 5, State).
@@ -121,12 +121,11 @@ replay([ActionJson | Rest], StateJson, Final) :-
 
 :- begin_tests(api_game).
 
-test(puzzle_1_actions_in_fixed_order,
-     true(Actions == [wait, rewrite(push-double), rewrite(wall-reflect),
-                      step(right), step(up)])) :-
+test(puzzle_1_requires_push) :-
     puzzle(1, State),
     game_dict(State, Game),
-    game_actions(Game, Actions).
+    game_actions(Game, Actions),
+    memberchk(push(right), Actions).
 
 test(game_matches_live_engine_for_every_puzzle) :-
     forall(puzzle(_, State),
@@ -170,36 +169,42 @@ test(game_is_plain_data) :-
 
 test(puzzles_listed_by_id) :-
     api_puzzles(Puzzles),
-    findall(Id, member(_{id: Id, game: _}, Puzzles), Ids),
-    findall(Id, puzzle(Id, _), Expected),
+    findall(Id, member(_{id: Id, name: _, game: _}, Puzzles), Ids),
+    findall(Id, puzzle(Id, _, _), Expected),
     Ids == Expected,
     Ids == [1, 2, 3, 4, 5],
     plain(Puzzles).
+
+test(puzzles_have_names,
+     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
+               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
+    api_puzzles(Puzzles),
+    findall(Name, (member(Puzzle, Puzzles), get_dict(name, Puzzle, Name)), Names).
 
 test(puzzles_carry_their_game) :-
     api_puzzles(Puzzles),
     forall(member(P, Puzzles),
            ( get_dict(id, P, Id),
              get_dict(game, P, Game),
-             puzzle(Id, State),
+             puzzle(Id, _Name, State),
              matches_engine(State, Game) )).
 
 :- end_tests(api_game).
 
 :- begin_tests(api_move).
 
-test(step_moves_the_knight_and_reports_events) :-
+test(push_moves_the_archer_and_reports_events) :-
     puzzle(1, State0),
     state_json(State0, StateJson),
-    action_json(step(right), ActionJson),
+    action_json(push(right), ActionJson),
     api_move(StateJson, ActionJson, Result),
-    once(move(State0, step(right), State1, Events)),
+    once(move(State0, push(right), State1, Events)),
     get_dict(game, Result, Game),
     matches_engine(State1, Game),
     get_dict(events, Result, EventDicts),
     maplist(event_dict, Events, Expected),
     Expected =@= EventDicts,
-    memberchk(_{type: knight_moved, from: _, to: _}, EventDicts).
+    memberchk(_{type: archer_removed, at: _}, EventDicts).
 
 test(result_is_plain_data) :-
     crossfire_state(State),
@@ -211,12 +216,13 @@ test(result_is_plain_data) :-
 test(returned_state_is_accepted_again) :-
     puzzle(1, State),
     state_json(State, StateJson0),
-    action_json(step(right), ActionJson),
-    api_move(StateJson0, ActionJson, Result0),
+    action_json(push(right), PushJson),
+    api_move(StateJson0, PushJson, Result0),
     get_dict(game, Result0, Game0),
     get_dict(state, Game0, StateDict0),
     json_dict(StateDict0, StateJson1),
-    api_move(StateJson1, ActionJson, Result1),
+    action_json(step(right), StepJson),
+    api_move(StateJson1, StepJson, Result1),
     get_dict(game, Result1, Game1),
     get_dict(state, Game1, StateDict1),
     get_dict(turn, StateDict1, 2).
@@ -235,7 +241,7 @@ test(winning_move_ends_the_game) :-
     get_dict(actions, Game, []).
 
 test(string_enums_are_accepted) :-
-    atom_json_dict('{"type":"step","direction":"right"}', ActionJson, []),
+    atom_json_dict('{"type":"push","direction":"right"}', ActionJson, []),
     get_dict(type, ActionJson, Type),
     string(Type),
     puzzle(1, State),
@@ -328,7 +334,7 @@ test(invalid_action_missing_direction, true(Result == invalid_action)) :-
 test(illegal_move, true(Result == illegal_move)) :-
     puzzle(1, State),
     state_json(State, StateJson),
-    action_json(step(left), ActionJson),
+    action_json(step(right), ActionJson),
     api_move(StateJson, ActionJson, Result).
 
 test(game_over_for_every_predicate) :-

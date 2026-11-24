@@ -393,19 +393,22 @@ fixturesTests =
                     Ok entry ->
                         Expect.all
                             [ \e -> Expect.equal 1 e.id
-                            , \e -> Expect.equal (at 5 0) e.game.state.knight
-                            , \e -> Expect.equal (at 5 5) e.game.state.exit
-                            , \e -> Expect.equal [ { position = at 5 3, direction = Up } ] e.game.state.walls
-                            , \e -> Expect.equal [] e.game.state.archers
+                            , \e -> Expect.equal "O Empurrão Decisivo" e.name
+                            , \e -> Expect.equal (at 2 1) e.game.state.knight
+                            , \e -> Expect.equal (at 2 4) e.game.state.exit
+                            , \e -> Expect.equal [ { position = at 2 3, direction = Up } ] e.game.state.walls
+                            , \e -> Expect.equal [ { position = at 2 2, direction = Up } ] e.game.state.archers
                             , \e -> Expect.equal { wall = Block, push = Single } e.game.state.decrees
-                            , \e -> Expect.equal ( 0, 8, Playing ) ( e.game.state.turn, e.game.state.limit, e.game.state.status )
-                            , \e -> Expect.equal [] e.game.threats
+                            , \e -> Expect.equal ( 0, 4, Playing ) ( e.game.state.turn, e.game.state.limit, e.game.state.status )
+                            , \e -> Expect.equal [ at 0 2, at 1 2 ] e.game.threats
                             , \e ->
                                 Expect.equal
                                     [ Wait
+                                    , Push Right
                                     , Rewrite (PushDecree Double)
                                     , Rewrite (WallDecree Reflect)
-                                    , Step Right
+                                    , Step Down
+                                    , Step Left
                                     , Step Up
                                     ]
                                     e.game.actions
@@ -414,37 +417,38 @@ fixturesTests =
 
                     Err message ->
                         Expect.fail message
-        , test "moveResultJson: step right leva o cavaleiro à linha 5, coluna 1" <|
+        , test "moveResultJson: push right remove o arqueiro" <|
             \_ ->
                 case decode Api.moveResultDecoder Fixtures.moveResultJson of
                     Ok result ->
                         Expect.all
-                            [ \r -> Expect.equal (at 5 1) r.game.state.knight
+                            [ \r -> Expect.equal (at 2 1) r.game.state.knight
                             , \r -> Expect.equal 1 r.game.state.turn
-                            , \r -> Expect.equal [ { position = at 4 3, direction = Up } ] r.game.state.walls
+                            , \r -> Expect.equal [ { position = at 1 3, direction = Up } ] r.game.state.walls
+                            , \r -> Expect.equal [] r.game.state.archers
                             , \r ->
                                 Expect.equal
-                                    [ KnightMoved (at 5 0) (at 5 1)
-                                    , WallMoved (at 5 3) (at 4 3)
+                                    [ ArcherRemoved (at 2 2)
+                                    , WallMoved (at 2 3) (at 1 3)
                                     ]
                                     r.events
-                            , \r -> Expect.equal True (Castle.isLegal r.game (Step Left))
+                            , \r -> Expect.equal True (Castle.isLegal r.game (Step Right))
                             ]
                             result
 
                     Err message ->
                         Expect.fail message
-        , test "solutionJson: cinco passos para a direita" <|
+        , test "solutionJson: empurrar e andar até a saída" <|
             \_ ->
                 decode Api.solutionDecoder Fixtures.solutionJson
-                    |> Expect.equal (Ok (List.repeat 5 (Step Right)))
-        , test "hintJson: andar para a direita, com justificativa" <|
+                    |> Expect.equal (Ok [ Push Right, Step Right, Step Right, Step Right ])
+        , test "hintJson: empurrar para a direita, com justificativa" <|
             \_ ->
                 case decode Api.hintDecoder Fixtures.hintJson of
                     Ok hint ->
                         Expect.all
-                            [ \h -> Expect.equal (Step Right) h.action
-                            , \h -> Expect.equal True (String.contains "Caminho mais curto: 5" h.reason)
+                            [ \h -> Expect.equal (Push Right) h.action
+                            , \h -> Expect.equal True (String.contains "Caminho mais curto: 4" h.reason)
                             ]
                             hint
 

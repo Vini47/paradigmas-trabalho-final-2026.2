@@ -47,6 +47,7 @@ test-prolog:
 	swipl -g run_tests -t halt backend/prolog/test_hint.pl
 	swipl -g run_tests -t halt backend/prolog/test_generator.pl
 	swipl -g run_tests -t halt backend/prolog/test_api.pl
+	swipl -g run_tests -t halt backend/prolog/test_analysis.pl
 
 test-backend: check-uv
 	cd backend && $(UV) run pytest
