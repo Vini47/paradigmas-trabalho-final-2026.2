@@ -174,7 +174,9 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
 | [...] | [...] | [...] |
 | `count_solutions(+State, +Max, -Count)` | `backend/prolog/analysis.pl` | Conta, até `Max`, as soluções de tamanho mínimo. `generate/2` usa para descartar tabuleiros com muitas soluções. |
 | `generate(+Seed, -State)` | `backend/prolog/generator.pl:69` | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas. |
-| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)` | `backend/prolog/state.pl:388` e `:396` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`. |
+| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)` | `backend/prolog/state.pl:421` e `:429` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`. |
+| `move_shadow(+Action, +State0, -State, -Events)` | `backend/prolog/tactics.pl:247` | A sombra (Eco) espelha o passo do cavaleiro: anda na direção oposta e, nas outras ações, fica parada. `move/3` a chama no mesmo fluxo das demais mecânicas e `outcome/3` declara derrota (`game_lost(caught)`) quando ela termina o turno na casa do cavaleiro. |
+| `puzzle(6, ?Name, -State)` | `backend/prolog/state.pl:438` | A Sombra: ir reto encosta na sombra; a solução dá a volta e a prende na borda. Tem solução mínima única de 6 passos, conferida por `count_solutions/3`. |
 
 ### 5.2 Conceitos do paradigma lógico utilizados
 
@@ -270,6 +272,7 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 - [O que foi testado e como.]
 - [Casos de borda considerados.]
 - Fases 4 e 5 (`test_analysis.pl`): com `requires/2`, a 4 exige reescrever e a 5 exige empurrar; as duas têm solução mínima única. `test_integration.py` joga os dois pela API.
+- Sombra/Eco (fase 6): `move_shadow/4` tem testes em `test_tactics.pl` (espelho, borda e muralha que a bloqueiam, ações que não a movem) e `test_engine.pl` (contato = derrota, ordem dos eventos). A fase tem solução mínima única de 6 passos (`test_analysis.pl`), e `test_integration.py` joga a fase pela API conferindo que a sombra se move.
 - `generate/2` (`test_generator.pl`): para várias sementes, o puzzle tem solução dentro do limite, está bem formado, não é trivial e repete com a mesma semente. Pela API, um puzzle gerado é vencido seguindo as dicas.
 
 ## 9. Limitações e problemas conhecidos

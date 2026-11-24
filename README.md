@@ -68,7 +68,7 @@ Em cada turno, o jogador poderá realizar uma ação disponível: andar, esperar
 
 **Critério de conclusão:** as mecânicas especiais funcionam em conjunto com `move/3` e `solve/2`, e possuem testes para situações válidas e inválidas.
 
-**Observação:** `count_solutions/3` e `generate/2` são extensões. Só devem ser iniciados depois que o resolvedor, a dica, os cinco puzzles manuais e a integração principal estiverem estáveis. A implementação pode ser dividida entre os Integrantes 1 e 2.
+**Observação:** `count_solutions/3` e `generate/2` são extensões. Só devem ser iniciados depois que o resolvedor, a dica, os seis puzzles manuais e a integração principal estiverem estáveis. A implementação pode ser dividida entre os Integrantes 1 e 2.
 
 ### Integrante 3 — Elm: domínio, tipos e comunicação com a API
 
@@ -184,6 +184,7 @@ Linhas e colunas vão de `0` a `5`, e a linha `0` fica no alto do tabuleiro.
 - `status`: `playing`, `won` ou `lost`.
 - `turn` e `limit` são inteiros a partir de `0`.
 - Arqueiro eliminado sai da lista `archers`; não há campo de situação.
+- `shadow`: a casa da sombra (`{ row, col }`), quando a fase usa o Eco. A chave é opcional e só aparece quando há sombra; sem ela, o estado não traz o campo (como nos exemplos acima).
 
 Toda resposta que traz um estado o embrulha num `game`, junto com o que a tela precisa para desenhar o turno sem repetir regra:
 
@@ -239,9 +240,10 @@ Em `rewrite`, o decreto é `wall` (com `block` ou `reflect`) ou `push` (com `sin
 | `arrow_fired` | `from` (o arqueiro), `path` (as casas que a flecha percorre até o cavaleiro) |
 | `archer_pushed` | `from`, `to` |
 | `archer_removed` | `at` |
+| `shadow_moved` | `from`, `to` (a sombra espelhou o passo do cavaleiro) |
 | `decree_rewritten` | `decree` (`{type, effect}`) |
 | `game_won` | nenhum |
-| `game_lost` | `reason`: `threatened` ou `turn_limit` |
+| `game_lost` | `reason`: `threatened`, `turn_limit` ou `caught` (a sombra alcançou o cavaleiro) |
 
 O `status` da partida fica em `game.state.status`.
 
@@ -270,8 +272,8 @@ O projeto deve ser desenvolvido em camadas. A próxima camada só deve começar 
 | 1 — Essencial | Base | Tabuleiro 6x6, cavaleiro, saída, muralhas móveis, arqueiros de direção fixa, andar, esperar, cálculo de ameaças, vitória/derrota e fluxo básico na interface. |
 | 2 — Essencial para a identidade do jogo | Decretos | Reescrever o comportamento das muralhas e aplicar a nova regra nos turnos seguintes. |
 | 3 — Importante, mas pode ser cortada | Empurrar | Empurrar arqueiros e eliminá-los quando atingirem muralha ou outro inimigo. |
-| 4 — Extra | Eco | A sombra copia ou espelha uma ação anterior. Implementar somente se todo o restante estiver estável. |
-| 5 — Extra | Contagem e geração | `count_solutions/3` e `generate/2`; podem ser substituídos pelos cinco puzzles manuais previamente testados. |
+| 4 — Extra (implementado) | Eco | A sombra espelha o passo do cavaleiro (anda na direção oposta) e encostar nela é derrota. Está na fase 6, "A Sombra" (`puzzle/3`), e no motor em `move_shadow/4` (`backend/prolog/tactics.pl`). |
+| 5 — Extra | Contagem e geração | `count_solutions/3` e `generate/2`; podem ser substituídos pelos seis puzzles manuais previamente testados. |
 
 **Ordem de corte se o prazo apertar:** Eco → Empurrar → `count_solutions/3` → `generate/2`.
 
