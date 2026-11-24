@@ -53,9 +53,17 @@ import Html.Keyed as Keyed
 {-| O tabuleiro 6x6 da partida, com a legenda das peças embaixo, ou o convite
 para escolher um puzzle quando ainda não há partida.
 
-`turnEvents` são os eventos do último turno. Eles viram marcas nas casas
-(de onde a peça saiu, por onde a flecha passou...), e o CSS anima essas
-marcas uma vez.
+A tela SEMPRE desenha o estado final do turno (`game`). As peças que se moveram
+aparecem, então, já no destino. Para animar sem "pulo", os eventos do turno
+chegam em dois grupos:
+
+  - `done` são os eventos já revelados. Cada movimento vira uma marca que o CSS
+    anima UMA vez: a peça desliza da casa antiga até a atual.
+  - `pending` são os eventos ainda na fila. Enquanto o movimento de uma peça não
+    foi revelado, ela é SEGURADA na casa antiga (um `translate` estático, sem
+    animação), em vez de ficar parada no destino. Quando o evento é revelado, a
+    peça desliza a partir exatamente desse ponto — sem saltar para o destino e
+    voltar.
 
 O tabuleiro fica dentro de um `Html.Keyed`, com o número do turno como chave.
 Quando o turno muda, a chave muda, e o Elm cria o tabuleiro de novo em vez de
@@ -64,14 +72,14 @@ isso, uma peça que se move duas vezes seguidas para o mesmo lado animaria só
 na primeira.
 
 -}
-board : Maybe Game -> List Event -> Html msg
-board maybeGame turnEvents =
+board : Maybe Game -> List Event -> List Event -> Html msg
+board maybeGame done pending =
     case maybeGame of
         Just game ->
             div [ class "board-area" ]
                 [ Keyed.node "div"
                     [ class "board-frame" ]
-                    [ ( String.fromInt game.state.turn, viewBoard game turnEvents ) ]
+                    [ ( String.fromInt game.state.turn, viewBoard game done pending ) ]
                 , legend
                 ]
 
@@ -79,15 +87,15 @@ board maybeGame turnEvents =
             div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
 
 
-viewBoard : Game -> List Event -> Html msg
-viewBoard game turnEvents =
+viewBoard : Game -> List Event -> List Event -> Html msg
+viewBoard game done pending =
     div
         [ class "board"
         , classList [ ( "board--reflect", game.state.decrees.wall == Reflect ) ]
         , attribute "role" "group"
         , attribute "aria-label" "Tabuleiro"
         ]
-        (List.map (\position -> viewCell game (cellMarks game turnEvents position) position) Castle.allPositions
+        (List.map (\position -> viewCell game (cellMarks game done pending position) position) Castle.allPositions
             ++ [ viewBanner game.state.status ]
         )
 
@@ -113,6 +121,7 @@ zero ou mais marcas, conforme a casa em que aconteceu.
 -}
 type Mark
     = Arrived Int Int
+    | Holding Int Int
     | Departed
     | Bounced
     | ArrowStep Int
@@ -121,12 +130,17 @@ type Mark
 
 
 {-| `Arrived dr dc`: uma peça chegou aqui vindo de `dr` linhas e `dc` colunas
-de distância. O CSS usa essa diferença para fazer a peça sair da casa antiga
-e deslizar até esta.
+de distância. O CSS usa essa diferença para a peça sair da casa antiga e
+deslizar até esta.
+
+`Holding dr dc` é o mesmo deslocamento, mas de um movimento AINDA na fila: a
+peça fica segura na casa antiga (sem animação) até o evento ser revelado.
+
 -}
-cellMarks : Game -> List Event -> Position -> List Mark
-cellMarks game turnEvents here =
-    List.concatMap (eventMarks game here) turnEvents
+cellMarks : Game -> List Event -> List Event -> Position -> List Mark
+cellMarks game done pending here =
+    List.concatMap (eventMarks game here) done
+        ++ List.concatMap (holdingMarks here) pending
 
 
 eventMarks : Game -> Position -> Event -> List Mark
@@ -180,6 +194,39 @@ movedMarks here from to =
         []
 
 
+{-| As marcas de um evento AINDA na fila. Só os movimentos importam: a peça já
+está desenhada no destino (estado final), e `Holding` a segura na casa de
+origem até o evento ser revelado. Os demais eventos (flecha, eliminação...) não
+geram marca enquanto pendentes; eles só aparecem quando revelados.
+-}
+holdingMarks : Position -> Event -> List Mark
+holdingMarks here event =
+    case event of
+        KnightMoved from to ->
+            heldAt here from to
+
+        WallMoved from to ->
+            heldAt here from to
+
+        ArcherPushed from to ->
+            heldAt here from to
+
+        ShadowMoved from to ->
+            heldAt here from to
+
+        _ ->
+            []
+
+
+heldAt : Position -> Position -> Position -> List Mark
+heldAt here from to =
+    if here == to then
+        [ Holding (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else
+        []
+
+
 when : Bool -> Mark -> List Mark
 when condition mark =
     if condition then
@@ -226,6 +273,9 @@ viewCell game marks position =
         arrival =
             List.filterMap arrivedFrom marks |> List.head
 
+        holding =
+            List.filterMap heldFrom marks |> List.head
+
         pieceAttributes =
             case arrival of
                 Just ( dr, dc ) ->
@@ -234,7 +284,14 @@ viewCell game marks position =
                     ]
 
                 Nothing ->
-                    []
+                    case holding of
+                        Just ( dr, dc ) ->
+                            [ class "piece--holding"
+                            , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+                            ]
+
+                        Nothing ->
+                            []
     in
     div
         ([ class "cell"
@@ -271,6 +328,16 @@ arrivedFrom : Mark -> Maybe ( Int, Int )
 arrivedFrom mark =
     case mark of
         Arrived dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+heldFrom : Mark -> Maybe ( Int, Int )
+heldFrom mark =
+    case mark of
+        Holding dr dc ->
             Just ( dr, dc )
 
         _ ->

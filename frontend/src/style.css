@@ -731,6 +731,16 @@
     }
   }
 
+  /* Peça segura na casa antiga: o movimento dela ainda está na fila. Ela fica
+     parada exatamente no ponto de onde a animação de chegada vai começar (o
+     mesmo `translate` do `from` acima), então, quando o evento é revelado, ela
+     desliza a partir daqui — sem saltar ao destino e voltar. */
+  .piece--holding {
+    position: relative;
+    z-index: 2;
+    translate: calc(var(--dc) * var(--cell)) calc(var(--dr) * var(--cell));
+  }
+
   /* Casa de onde uma peça saiu: um contorno tracejado que some. */
   .cell--departed::after {
     content: "";

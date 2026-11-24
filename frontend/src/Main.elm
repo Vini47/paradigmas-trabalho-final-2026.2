@@ -683,7 +683,7 @@ viewThemeToggle model =
 
 viewBoardArea : Model -> Html Msg
 viewBoardArea model =
-    View.board (Maybe.map .game model.current) model.events
+    View.board (Maybe.map .game model.current) model.events model.eventQueue
 
 
 
