@@ -35,7 +35,7 @@
 | Nome completo          | Matrícula | Turma (14h/16h) | Usuário GitHub  |
 | ---------------------- | --------- | --------------- | --------------- |
 | Vitor Valerio Hoffmann | 222006211 | [14h]           | @vitor-hoffmann |
-| [Nome]                 | [000000]  | [16h]           | [@usuario]      |
+| Atyrson Souto da Silva | [000000]  | [14h]           | [@usuario]      |
 | [Nome]                 | [000000]  | [14h]           | [@usuario]      |
 | [Nome]                 | [000000]  | [16h]           | [@usuario]      |
 | [Nome]                 | [000000]  | [14h]           | [@usuario]      |
