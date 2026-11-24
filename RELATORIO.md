@@ -34,7 +34,7 @@
 
 | Nome completo | Matrícula | Turma (14h/16h) | Usuário GitHub |
 |---------------|-----------|-----------------|----------------|
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
+| Vitor Valerio Hoffmann | 222006211 | [14h]  | @vitor-hoffmann |
 | [Nome]        | [000000]  | [16h]           | [@usuario]     |
 | [Nome]        | [000000]  | [14h]           | [@usuario]     |
 | [Nome]        | [000000]  | [16h]           | [@usuario]     |
@@ -296,7 +296,7 @@ A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingP
 
 | Integrante | Principais contribuições |
 |------------|--------------------------|
-| [Nome]     | [...] |
+| Vitor Valerio Hoffmann | Interface: reorganizou os controles da partida em blocos (Movimento, Ações especiais, Ajuda) e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar. Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado e `move_shadow/4` com derrota por contato no Prolog (`tactics.pl`, `engine.pl`), o modelo, o decoder e o desenho da sombra no Elm (`Castle.elm`, `Api.elm`, `View.elm`), a fase 6 "A Sombra" e os testes de todas as camadas. |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
 | [Nome]     | [...] |
