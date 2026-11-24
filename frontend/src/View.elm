@@ -123,6 +123,9 @@ type Mark
     = Arrived Int Int
     | Holding Int Int
     | Departed
+    | ShadowArrived Int Int
+    | ShadowHolding Int Int
+    | ShadowDeparted
     | Bounced
     | ArrowStep Int
     | Removed
@@ -167,7 +170,7 @@ eventMarks game here event =
             when (at == here) Removed
 
         ShadowMoved from to ->
-            movedMarks here from to
+            shadowMovedMarks here from to
 
         KnightWaited ->
             when (game.state.knight == here) Waited
@@ -194,6 +197,23 @@ movedMarks here from to =
         []
 
 
+{-| Como `movedMarks`, mas para a sombra. A sombra é desenhada por cima da peça
+da casa (pode ser o próprio cavaleiro, no turno do contato), então ela tem
+marcas PRÓPRIAS: assim o deslizamento dela usa a origem da sombra, e não a do
+cavaleiro que terminou na mesma casa.
+-}
+shadowMovedMarks : Position -> Position -> Position -> List Mark
+shadowMovedMarks here from to =
+    if here == to then
+        [ ShadowArrived (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else if here == from then
+        [ ShadowDeparted ]
+
+    else
+        []
+
+
 {-| As marcas de um evento AINDA na fila. Só os movimentos importam: a peça já
 está desenhada no destino (estado final), e `Holding` a segura na casa de
 origem até o evento ser revelado. Os demais eventos (flecha, eliminação...) não
@@ -212,7 +232,7 @@ holdingMarks here event =
             heldAt here from to
 
         ShadowMoved from to ->
-            heldAt here from to
+            shadowHeldAt here from to
 
         _ ->
             []
@@ -222,6 +242,15 @@ heldAt : Position -> Position -> Position -> List Mark
 heldAt here from to =
     if here == to then
         [ Holding (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else
+        []
+
+
+shadowHeldAt : Position -> Position -> Position -> List Mark
+shadowHeldAt here from to =
+    if here == to then
+        [ ShadowHolding (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
 
     else
         []
@@ -270,28 +299,15 @@ viewCell game marks position =
         shadowHere =
             game.state.shadow == Just position
 
-        arrival =
-            List.filterMap arrivedFrom marks |> List.head
-
-        holding =
-            List.filterMap heldFrom marks |> List.head
-
         pieceAttributes =
-            case arrival of
-                Just ( dr, dc ) ->
-                    [ class "piece--arrived"
-                    , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
-                    ]
+            slideAttributes
+                (List.filterMap arrivedFrom marks |> List.head)
+                (List.filterMap heldFrom marks |> List.head)
 
-                Nothing ->
-                    case holding of
-                        Just ( dr, dc ) ->
-                            [ class "piece--holding"
-                            , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
-                            ]
-
-                        Nothing ->
-                            []
+        shadowAttributes =
+            slideAttributes
+                (List.filterMap shadowArrivedFrom marks |> List.head)
+                (List.filterMap shadowHeldFrom marks |> List.head)
     in
     div
         ([ class "cell"
@@ -299,7 +315,7 @@ viewCell game marks position =
          , classList
             [ ( "cell--threatened", threatened )
             , ( "cell--shadow", shadowHere )
-            , ( "cell--departed", List.member Departed marks )
+            , ( "cell--departed", List.member Departed marks || List.member ShadowDeparted marks )
             , ( "cell--bounced", List.member Bounced marks )
             , ( "cell--waited", List.member Waited marks )
             ]
@@ -316,12 +332,36 @@ viewCell game marks position =
                     []
                )
             ++ (if shadowHere then
-                    viewPiece pieceAttributes ShadowPiece
+                    viewPiece shadowAttributes ShadowPiece
 
                 else
                     []
                )
         )
+
+
+{-| Os atributos que fazem uma peça deslizar da casa antiga até esta: a classe
+de chegada (anima) ou de "segurar" (fica parada na origem até o evento ser
+revelado), com o deslocamento em variáveis CSS. Cavaleiro e sombra chamam isto
+com os SEUS próprios deslocamentos.
+-}
+slideAttributes : Maybe ( Int, Int ) -> Maybe ( Int, Int ) -> List (Html.Attribute msg)
+slideAttributes arrival holding =
+    case arrival of
+        Just ( dr, dc ) ->
+            [ class "piece--arrived"
+            , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+            ]
+
+        Nothing ->
+            case holding of
+                Just ( dr, dc ) ->
+                    [ class "piece--holding"
+                    , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+                    ]
+
+                Nothing ->
+                    []
 
 
 arrivedFrom : Mark -> Maybe ( Int, Int )
@@ -338,6 +378,26 @@ heldFrom : Mark -> Maybe ( Int, Int )
 heldFrom mark =
     case mark of
         Holding dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+shadowArrivedFrom : Mark -> Maybe ( Int, Int )
+shadowArrivedFrom mark =
+    case mark of
+        ShadowArrived dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+shadowHeldFrom : Mark -> Maybe ( Int, Int )
+shadowHeldFrom mark =
+    case mark of
+        ShadowHolding dr dc ->
             Just ( dr, dc )
 
         _ ->
