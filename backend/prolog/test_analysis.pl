@@ -81,9 +81,9 @@ test(no_required_family_without_a_solution, fail) :-
 
 :- begin_tests(phases).
 
-test(five_named_phases,
+test(six_named_phases,
      true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
-               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
+               'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     findall(Name, puzzle(_, Name, _), Names).
 
 test(each_phase_has_one_minimal_solution) :-
@@ -119,6 +119,12 @@ test(mirror_phase_requires_rewrite_only, true(Kinds == [step, rewrite])) :-
 
 test(shield_phase_requires_push, true(Kinds == [step, push])) :-
     puzzle(5, _Name, State),
+    findall(Kind, requires(State, Kind), Kinds).
+
+%   Na fase da sombra só se anda: o desafio é a ordem dos passos, que desvia
+%   da sombra e a prende na borda. Nenhum outro tipo de ação é indispensável.
+test(shadow_phase_requires_only_steps, true(Kinds == [step])) :-
+    puzzle(6, _Name, State),
     findall(Kind, requires(State, Kind), Kinds).
 
 :- end_tests(phases).

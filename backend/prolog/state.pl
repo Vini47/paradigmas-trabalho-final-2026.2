@@ -394,7 +394,7 @@ event_dict(shadow_moved(From, To), _{type: shadow_moved, from: FromDict, to: ToD
    5. FASES MANUAIS
    =========================================================================
 
-   As cinco fases têm nome, limite igual à solução mínima e são verificadas
+   As seis fases têm nome, limite igual à solução mínima e são verificadas
    por analysis.pl. puzzle/2 continua disponível para os consumidores antigos.
 */
 
@@ -430,6 +430,14 @@ puzzle(5, 'O Escudo Empurrado', State) :-
     new_state(1-0, 4-5, [wall(1-2, right)],
               [archer(2-4, left), archer(5-3, right)],
               9, State).
+
+%   6. A sombra espelha cada passo do cavaleiro, então ir reto até a saída a
+%      encontra no meio do caminho (derrota por contato). É preciso dar a
+%      volta e prendê-la na borda esquerda para fechar os últimos passos; a
+%      muralha afunila a rota a uma única solução mínima.
+puzzle(6, 'A Sombra', State) :-
+    new_state(2-0, 2-4, [wall(1-3, up)], [], 6, State0),
+    set_shadow(State0, shadow(2-2), State).
 
 puzzle(Id, State) :-
     puzzle(Id, _Name, State).

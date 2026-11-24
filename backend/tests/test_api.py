@@ -38,13 +38,14 @@ def test_list_puzzles():
     response = client.get("/api/puzzles")
     assert response.status_code == 200
     puzzles = response.json()
-    assert [p["id"] for p in puzzles] == [1, 2, 3, 4, 5]
+    assert [p["id"] for p in puzzles] == [1, 2, 3, 4, 5, 6]
     assert [p["name"] for p in puzzles] == [
         "O Empurrão Decisivo",
         "O Decreto da Torre",
         "O Corredor Espelhado",
         "O Espelho da Muralha",
         "O Escudo Empurrado",
+        "A Sombra",
     ]
     assert set(puzzles[0]["game"]) == {"state", "threats", "actions"}
 

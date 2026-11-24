@@ -79,12 +79,12 @@ test(decree_options) :-
     findall(Type-Effect, decree_option(Type, Effect), Options),
     Options == [wall-block, wall-reflect, push-single, push-double].
 
-test(five_manual_puzzles, true(Ids == [1, 2, 3, 4, 5])) :-
+test(six_manual_puzzles, true(Ids == [1, 2, 3, 4, 5, 6])) :-
     findall(Id, puzzle(Id, _), Ids).
 
-test(five_named_phases,
+test(six_named_phases,
      true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
-               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
+               'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     findall(Name, puzzle(_, Name, _), Names).
 
 test(puzzles_start_in_play) :-
