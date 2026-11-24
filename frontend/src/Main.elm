@@ -801,24 +801,48 @@ viewGamePanel model { game } =
     in
     [ View.outcome game model.events
     , View.status game model.events
-    , span [ class "panel-label" ] [ text "Jogadas" ]
-    , View.pad
-        { mode = model.padMode
-        , locked = not playing
-        , legal = game.actions
-        , onMode = PadModeChanged
-        , onAction = ActionChosen
-        }
-    , View.actions { locked = not playing, onAction = ActionChosen } game.actions
-    , viewDecreeControls model game
-    , span [ class "panel-label" ] [ text "Ajuda" ]
-    , viewHelp model playing
+    , viewControls model game playing
     ]
         ++ List.filterMap identity
             [ Maybe.map (View.hint { locked = not playing, onApply = ApplyHint }) model.hint
             , Maybe.map View.solution model.solution
             , View.events model.events
             ]
+
+
+{-| Os comandos da partida em três blocos rotulados, um sob o outro e com a
+largura do painel (alinhados com o tabuleiro ao lado):
+
+  - Movimento: a cruz direcional, que anda, empurra e espera.
+  - Ações especiais: reescrever um decreto.
+  - Ajuda: dica, solução, desfazer e reiniciar.
+
+-}
+viewControls : Model -> Game -> Bool -> Html Msg
+viewControls model game playing =
+    div [ class "controls" ]
+        [ controlGroup "Movimento"
+            [ View.pad
+                { mode = model.padMode
+                , locked = not playing
+                , legal = game.actions
+                , onMode = PadModeChanged
+                , onAction = ActionChosen
+                }
+            ]
+        , controlGroup "Ações especiais"
+            [ viewDecreeControls model game ]
+        , controlGroup "Ajuda"
+            [ viewHelp model playing ]
+        ]
+
+
+{-| Um bloco de controles: um rótulo em cima e os botões embaixo.
+-}
+controlGroup : String -> List (Html Msg) -> Html Msg
+controlGroup title children =
+    div [ class "control-group" ]
+        (span [ class "panel-label" ] [ text title ] :: children)
 
 
 viewDecreeControls : Model -> Game -> Html Msg

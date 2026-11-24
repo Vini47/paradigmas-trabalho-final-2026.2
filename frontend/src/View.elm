@@ -1,6 +1,5 @@
 module View exposing
     ( PadMode(..)
-    , actions
     , board
     , events
     , hint
@@ -546,25 +545,6 @@ lossReason turnEvents =
         |> List.head
 
 
-{-| Um botão por ação que o servidor listou, na ordem em que chegaram.
-`locked` desabilita todos de uma vez (requisição em voo ou partida encerrada);
-`onAction` diz qual mensagem o clique gera.
--}
-actions : { locked : Bool, onAction : Action -> msg } -> List Action -> Html msg
-actions { locked, onAction } legal =
-    div [ class "actions" ] (List.map (viewAction locked onAction) legal)
-
-
-viewAction : Bool -> (Action -> msg) -> Action -> Html msg
-viewAction locked onAction action =
-    button
-        [ class "action-button"
-        , disabled locked
-        , onClick (onAction action)
-        ]
-        [ text (Castle.actionLabel action) ]
-
-
 type PadMode
     = WalkMode
     | PushMode
@@ -620,8 +600,7 @@ pad options =
                 )
     in
     div [ class "pad-area" ]
-        [ span [ class "panel-label" ] [ text "Controles direcionais" ]
-        , div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
+        [ div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
             [ modeButton WalkMode "Andar"
             , modeButton PushMode "Empurrar"
             ]

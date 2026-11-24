@@ -443,6 +443,17 @@
     @apply flex min-h-14 items-center;
   }
 
+  /* Comandos da partida em três blocos (Movimento, Ações especiais, Ajuda),
+     um sob o outro. Cada bloco ocupa a largura do painel, então os botões
+     ficam alinhados com o tabuleiro ao lado. */
+  .controls {
+    @apply flex flex-col gap-4;
+  }
+
+  .control-group {
+    @apply flex flex-col gap-2;
+  }
+
   /* ---------- Lista de puzzles ---------- */
 
   .puzzle-list {
