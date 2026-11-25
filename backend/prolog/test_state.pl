@@ -79,12 +79,12 @@ test(decree_options) :-
     findall(Type-Effect, decree_option(Type, Effect), Options),
     Options == [wall-block, wall-reflect, push-single, push-double].
 
-test(five_manual_puzzles, true(Ids == [1, 2, 3, 4, 5])) :-
+test(six_manual_puzzles, true(Ids == [1, 2, 3, 4, 5, 6])) :-
     findall(Id, puzzle(Id, _), Ids).
 
-test(five_named_phases,
+test(six_named_phases,
      true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
-               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
+               'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     findall(Name, puzzle(_, Name, _), Names).
 
 test(puzzles_start_in_play) :-
@@ -125,7 +125,7 @@ python_state(_{ knight: _{row: 5, col: 0},
 test(reads_a_state_from_python, true(State == Expected)) :-
     python_state(Dict),
     state_dict(State, Dict),
-    Expected = state(5-0, 0-5, [wall(2-3, left)], [archer(0-2, down)],
+    Expected = state(5-0, 0-5, [wall(2-3, left)], [archer(0-2, down)], none,
                      [wall-block, push-single], 3, 12, playing).
 
 %   Ir para dict e voltar devolve o mesmo estado.
@@ -144,6 +144,38 @@ test(writes_positions_as_row_and_col) :-
     get_dict(walls, Dict, [Wall]),
     get_dict(direction, Wall, left),
     get_dict(status, Dict, playing).
+
+%   Sem sombra, a chave "shadow" não aparece: o JSON fica igual ao de antes
+%   da mecânica, então quem já lê a API não precisa mudar nada.
+test(state_without_shadow_omits_the_key, fail) :-
+    new_state(5-0, 0-5, [], [], 12, State),
+    state_dict(State, Dict),
+    get_dict(shadow, Dict, _).
+
+%   Com sombra, a chave aparece como posição, e ler de volta devolve a mesma
+%   sombra.
+test(writes_and_reads_a_shadow, true(Shadow == shadow(4-2))) :-
+    new_state(5-0, 0-5, [], [], 12, State0),
+    set_shadow(State0, shadow(4-2), State),
+    state_dict(State, Dict),
+    get_dict(shadow, Dict, ShadowDict),
+    get_dict(row, ShadowDict, 4),
+    get_dict(col, ShadowDict, 2),
+    state_dict(Back, Dict),
+    state_shadow(Back, Shadow).
+
+%   A sombra do dict do Python chega como posição e vira shadow(Pos).
+test(reads_a_shadow_from_python, true(Shadow == shadow(1-1))) :-
+    python_state(Dict0),
+    put_dict(shadow, Dict0, _{row: 1, col: 1}, Dict),
+    state_dict(State, Dict),
+    state_shadow(State, Shadow).
+
+%   Uma sombra fora do tabuleiro é recusada, como qualquer posição inválida.
+test(rejects_shadow_off_the_board, fail) :-
+    python_state(Dict0),
+    put_dict(shadow, Dict0, _{row: 6, col: 0}, Dict),
+    state_dict(_, Dict).
 
 %   Dicts malformados fazem a conversão falhar, em vez de criar um estado
 %   inválido. Cada teste estraga um campo do dict de exemplo.
@@ -218,5 +250,13 @@ test(writes_tactical_events) :-
     event_dict(decree_rewritten(wall-reflect), Decree),
     get_dict(decree, Decree, D),
     get_dict(effect, D, reflect).
+
+test(writes_the_shadow_event) :-
+    event_dict(shadow_moved(4-2, 4-1), Moved),
+    get_dict(type, Moved, shadow_moved),
+    get_dict(from, Moved, From),
+    get_dict(col, From, 2),
+    get_dict(to, Moved, To),
+    get_dict(col, To, 1).
 
 :- end_tests(json).

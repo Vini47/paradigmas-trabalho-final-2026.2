@@ -156,6 +156,44 @@ test(walls_stay_sorted) :-
 :- end_tests(walls).
 
 
+%   shadow_game(+Knight, +ShadowPos, -State): cavaleiro e sombra num estado
+%   limpo (saída longe, 20 turnos), para exercitar o move/3 completo.
+shadow_game(Knight, ShadowPos, State) :-
+    new_state(Knight, 0-5, [], [], 20, State0),
+    set_shadow(State0, shadow(ShadowPos), State).
+
+:- begin_tests(shadow).
+
+%   Cavaleiro em 2-2 anda para a direita (2-3); a sombra em 2-4 espelha para
+%   a esquerda (2-3). As duas terminam na mesma casa: derrota por contato.
+test(contact_with_the_shadow_loses, true(Status == lost)) :-
+    shadow_game(2-2, 2-4, State0),
+    move(State0, step(right), State),
+    state_status(State, Status).
+
+%   O turno conta a ação, o espelho e a derrota, nessa ordem.
+test(the_shadow_loss_is_reported,
+     true(Events == [ knight_moved(2-2, 2-3),
+                      shadow_moved(2-4, 2-3),
+                      game_lost(caught) ])) :-
+    shadow_game(2-2, 2-4, State),
+    move(State, step(right), _, Events).
+
+%   Andando na direção contrária, cavaleiro e sombra se afastam: a partida
+%   continua.
+test(mirroring_can_avoid_the_contact, true(Status == playing)) :-
+    shadow_game(2-2, 2-4, State0),
+    move(State0, step(up), State),
+    state_status(State, Status).
+
+%   A sombra segue no estado depois do turno, na nova casa.
+test(the_shadow_keeps_moving, true(Shadow == shadow(3-4))) :-
+    shadow_game(2-2, 2-4, State0),
+    move(State0, step(up), State),
+    state_shadow(State, Shadow).
+
+:- end_tests(shadow).
+
 :- begin_tests(outcome).
 
 test(reaching_the_exit_wins, true(Status == won)) :-

@@ -1,85 +1,33 @@
-<!--
-  TEMPLATE DO RELATÓRIO DE ENTREGA: Paradigmas de Programação
-
-  Como usar:
-  - Copie este arquivo para a raiz do repositório do grupo, com o nome
-    RELATORIO.md, e preencha todas as seções.
-  - Os textos entre <!- - e - -> (como este) são instruções. Eles não
-    aparecem quando o arquivo é visualizado, mas APAGUE-OS antes de entregar.
-  - Troque tudo o que estiver entre [colchetes].
-  - Seja direto. Frases curtas e listas valem mais que parágrafos longos.
-    Um relatório típico cabe em 4 a 8 páginas.
-  - O relatório e o código são avaliados juntos. Sempre que possível,
-    aponte para o código (arquivo e linha) em vez de descrevê-lo. Os
-    critérios de avaliação estão em AVALIACAO.md.
-  - ANTES DE ENTREGAR, rode o validador na raiz do repositório:
-
-        uv run scripts/validar_entrega.py
-
-    Ele confere a FORMA do relatório (comentários apagados, colchetes
-    preenchidos, tabelas bem formadas, seções presentes, arquivos
-    existentes), não o conteúdo. Corrija todos os ERROS apontados.
--->
-
-# [Nome do projeto]
+# Castelo Inquieto
 
 ## 1. Identificação
 
-<!--
-  Os grupos têm de 3 a 7 pessoas (5, em média). A tabela abaixo tem 5
-  linhas: adicione ou remova linhas conforme o tamanho do seu grupo, aqui e
-  na seção 10. Os grupos podem misturar alunos das turmas das 14h e das 16h:
-  indique a turma de CADA integrante.
--->
+| Nome completo                  | Matrícula   | Turma (14h/16h) | Usuário GitHub    |
+| ------------------------------ | ----------- | --------------- | ----------------- |
+| Vitor Valerio Hoffmann         | 222006211   | 14h             | @vitor-hoffmann   |
+| Atyrson Souto da Silva         | 251005945   | 14h             | @Atyrson          |
+| Limírio Correia Guimarães      | 200040201   | 14h             | @LimirioGuimaraes |
+| Pedro Henrique Ferreira        | 200026151   | 14h             | @PedroHhenriq     |
+| Vinicius Castelo Ferreira      | 200062883   | 14h             | @Vini47           |
+| Pedro Henrique Braga de Morais | 211062384   | 14h             | @Stain19          |
+| Vinicius Angelo de Brito Vieira                | 190118059 | 14h             | @viniciusvieira00 |
 
-| Nome completo | Matrícula | Turma (14h/16h) | Usuário GitHub |
-|---------------|-----------|-----------------|----------------|
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
-| [Nome]        | [000000]  | [16h]           | [@usuario]     |
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
-| [Nome]        | [000000]  | [16h]           | [@usuario]     |
-| [Nome]        | [000000]  | [14h]           | [@usuario]     |
-
-- **Nome do projeto:** [o mesmo do título acima]
-- **Nome do grupo:** [um nome criativo, que não se repita na turma]
-  <!--
-    O nome do grupo identifica vocês nas planilhas de notas e na chamada
-    para a apresentação. Não dá para validar se é único, então caprichem:
-    "Grupo 3" vai colidir com o "Grupo 3" da outra turma.
-  -->
-- **Repositório:** [https://github.com/...]
-- **Commit ou tag entregue:** [`a1b2c3d` ou `v1.0`]
-  <!--
-    O avaliador vai olhar exatamente esta versão. Para criar uma tag:
-      git tag v1.0 && git push origin v1.0
-  -->
-- **Ponto de partida:** [template do Sudoku com ajustes | variante do Sudoku | outro jogo conhecido | remix original | jogo inventado]
-  <!--
-    Escolha UMA faixa. Ela define o ajuste de escopo da nota do grupo
-    (AVALIACAO.md, seção 1.5). O professor confirma a faixa na apresentação.
-  -->
-- **Slides da apresentação oral:** [`docs/apresentacao.pdf` | link externo | não há]
-  <!--
-    No final do semestre, cada grupo faz uma apresentação oral de 15
-    minutos. Slides são opcionais; se o grupo usar, coloque o arquivo no
-    repositório (de preferência em PDF) e indique o caminho aqui.
-  -->
+- **Nome do projeto:** Castelo Inquieto
+- **Nome do grupo:** Cavaleiros Declarativos
+- **Repositório:** https://github.com/Vini47/paradigmas-trabalho-final-2026.2
+- **Commit ou tag entregue:** `60aa844`
+- **Ponto de partida:** jogo inventado
+- **Slides da apresentação oral:** não há
 
 ## 2. Resumo
 
-<!--
-  De 3 a 5 linhas: o que o sistema faz, para quem, e qual problema o
-  Prolog resolve nele. Quem ler só esta seção deve entender o projeto.
--->
-
-[Resumo do projeto.]
+O Castelo Inquieto é um jogo de puzzle por turnos num tabuleiro 6x6, para quem gosta de quebra-cabeças de raciocínio: o cavaleiro precisa chegar à saída desviando de muralhas móveis, arqueiros e de uma sombra (Eco) que espelha seus passos, podendo reescrever decretos e empurrar arqueiros. Todas as regras ficam em Prolog (SWI-Prolog): ele representa o estado do jogo, aplica o turno (jogada do cavaleiro, muralhas, arqueiros e sombra), calcula as casas ameaçadas, busca por backtracking a solução mais curta e a dica, e gera puzzles novos a partir de uma semente, garantindo que tenham solução. Uma ponte FastAPI/Python (janus) só repassa JSON, e o frontend em Elm desenha o tabuleiro e conversa com a API.
 
 ![Captura de tela do sistema](docs/captura.png)
-<!-- Uma ou duas capturas de tela da interface. Crie a pasta docs/ se precisar. -->
 
 ## 3. Como executar
 
-**Requisitos** (com as versões que o grupo usou):
+**Requisitos**:
 
 - SWI-Prolog 9.2 ou mais novo, com o comando `swipl` no PATH (usamos 10.0.2)
 - Node.js 20.19 ou mais novo na série 20, ou 22.12 ou mais novo, com `npm` (usamos Node 24.21 e npm 11.19)
@@ -143,245 +91,258 @@ o `npx` pode baixar uma versão que não funciona com o Elm 0.19.2.
 
 ## 4. Arquitetura
 
-<!--
-  Um diagrama simples (pode ser em texto) mostrando as partes do sistema e
-  como elas se comunicam. Diga em uma frase a responsabilidade de cada parte.
--->
-
 ```
 [Elm] --HTTP/JSON--> [Python] --janus--> [Prolog]
 ```
 
-| Parte  | Responsabilidade | Arquivos principais |
-|--------|------------------|---------------------|
-| Prolog | [...]            | [`backend/prolog/...`] |
-| Elm    | [...]            | [`frontend/src/...`]   |
-| Python | [só integração]  | [`backend/app/...`]    |
+| Parte  | Responsabilidade                                                                                                                                                                 | Arquivos principais                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Prolog | Detém todas as regras do jogo: estado, motor de turnos, ameaças, busca de soluções, dica e geração de puzzles.                                                                   | `state.pl`, `engine.pl`, `tactics.pl`, `solver.pl`, `analysis.pl`, `generator.pl`, `hint.pl`, `api.pl`                       |
+| Elm    | Apresenta o jogo e controla a interface (tabuleiro, botões, animações, atalhos de teclado); não decide regras — quem decide jogadas legais, ameaças e próximo estado é o Prolog. | `frontend/src/Main.elm`, `frontend/src/Castle.elm`, `frontend/src/Api.elm`, `frontend/src/View.elm`, `frontend/src/Keys.elm` |
+| Python | Só integração: repassa JSON entre o Elm e o Prolog via janus; nenhuma regra de jogo.                                                                                             | `backend/app/main.py`, `backend/app/prolog.py`                                                                               |
 
 ## 5. Parte em Prolog
 
 ### 5.1 Predicados principais
 
-<!--
-  Os predicados mais importantes, com o local no código. Use a notação
-  nome/aridade e indique entradas (+) e saídas (-), como na documentação
-  do SWI-Prolog.
--->
-
-| Predicado | Local | O que faz |
-|-----------|-------|-----------|
-| [`resolver(+Entrada, -Saida)`] | [`arquivo.pl:42`] | [...] |
-| [...] | [...] | [...] |
-| `count_solutions(+State, +Max, -Count)` | `backend/prolog/analysis.pl` | Conta, até `Max`, as soluções de tamanho mínimo. `generate/2` usa para descartar tabuleiros com muitas soluções. |
-| `generate(+Seed, -State)` | `backend/prolog/generator.pl:69` | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas. |
-| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)` | `backend/prolog/state.pl:388` e `:396` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`. |
+| Predicado                                                                        | Local                                  | O que faz                                                                                                                                                                                                                                                       |
+| -------------------------------------------------------------------------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `move(+State, ?Action, -NewState)` e `move(+State, ?Action, -NewState, -Events)` | `engine.pl:49` e `engine.pl:59`        | Transição de turno. Exige partida em andamento e encadeia ação do jogador, sombra, muralhas, fogo cruzado e fim de turno. Com `Action` livre, enumera por backtracking todas as jogadas válidas. A versão `/4` também devolve os eventos do turno.              |
+| `solve(+State, -Actions)`                                                        | `solver.pl:73`                         | Devolve a menor sequência de ações que vence. Aprofunda a busca com `between/3`, testa `winnable/1` e mantém a primeira profundidade que funciona com `!`.                                                                                                      |
+| `threatened(+State, ?Pos)`                                                       | `tactics.pl:49`                        | `Pos` está na linha de tiro de algum arqueiro. Com `Pos` livre, enumera as casas ameaçadas (podem repetir).                                                                                                                                                     |
+| `state_dict(?State, ?Dict)`                                                      | `state.pl:215` e `state.pl:234`        | Ponte com o JSON da API, nos dois sentidos. Com `State` conhecido, monta o dict. Caso contrário, lê o dict validando cada campo e falha se ele for malformado.                                                                                                  |
+| `count_solutions(+State, +Max, -Count)`                                          | `backend/prolog/analysis.pl`           | Conta, até `Max`, as soluções de tamanho mínimo. `generate/2` usa para descartar tabuleiros com muitas soluções.                                                                                                                                                |
+| `generate(+Seed, -State)`                                                        | `backend/prolog/generator.pl:69`       | Gera e testa: sorteia tabuleiros a partir da semente e fica com o primeiro que `solve/2` resolve, que não é trivial e que tem no máximo 100 soluções mínimas. Parte dos tabuleiros recebe uma sombra.                                                           |
+| `puzzle(4, ?Name, -State)` e `puzzle(5, ?Name, -State)`                          | `backend/prolog/state.pl:421` e `:429` | O Espelho da Muralha: só se vence reescrevendo as muralhas para `reflect`. O Escudo Empurrado: só se vence empurrando um arqueiro. As duas têm solução mínima única, conferida por `audit.pl`.                                                                  |
+| `move_shadow(+Action, +State0, -State, -Events)`                                 | `backend/prolog/tactics.pl:247`        | A sombra (Eco) espelha o passo do cavaleiro: anda na direção oposta e, nas outras ações, fica parada. `move/3` a chama no mesmo fluxo das demais mecânicas e `outcome/3` declara derrota (`game_lost(caught)`) quando ela termina o turno na casa do cavaleiro. |
+| `puzzle(6, ?Name, -State)`                                                       | `backend/prolog/state.pl:438`          | A Sombra: ir reto encosta na sombra; a solução dá a volta e a prende na borda. Tem solução mínima única de 6 passos, conferida por `count_solutions/3`.                                                                                                         |
 
 ### 5.2 Conceitos do paradigma lógico utilizados
 
-<!--
-  Marque o que o projeto usa DE FATO e indique onde. Não é preciso usar
-  tudo; é preciso explicar bem o que foi usado.
--->
-
-- [ ] Fatos e regras como base de conhecimento: [onde]
-- [ ] Unificação e casamento de padrões: [onde]
-- [ ] Recursão (inclusive sobre listas): [onde]
-- [ ] Backtracking e múltiplas soluções: [onde]
-- [ ] `findall/3`, `bagof/3`, `setof/3` ou similares: [onde]
-- [ ] Corte (`!`) ou negação (`\+`), e por que foram necessários: [onde]
-- [ ] Programação por restrições (CLP(FD) ou outra): [onde]
-- [ ] Predicados de ordem superior (`maplist`, `foldl`, `include`...): [onde]
-- [ ] Outro: [...]
+- [x] Fatos e regras como base de conhecimento: `clockwise/2` em `tactics.pl:40-43`, as tabelas de `puzzle/3` em `state.pl` e as regras de `move/4` em `engine.pl:59`.
+- [x] Unificação e casamento de padrões: `State = state(Knight, Exit, Walls, Archers, Shadow, Decrees, Turn, Limit, Status)` em `state.pl:218`, e as cláusulas de `apply_action/4` por tipo de ação (`step(Dir)`, `wait`, `push(Dir)`, `rewrite(...)`) em `engine.pl:83-95`.
+- [x] Recursão (inclusive sobre listas): `step_walls/5` em `engine.pl:124-128` (lista de muralhas com acumulador), `winnable/1` em `solver.pl:92` e `winning_actions/2` em `solver.pl:108`.
+- [x] Backtracking e múltiplas soluções: `move/3` enumera jogadas com `Action` livre (`engine.pl:49`), `threatened/2` enumera casas (`tactics.pl:49`) e `winnable/1` explora as jogadas em `solver.pl:92`. O gerador tenta de novo com `between/3` em `generator.pl:74`.
+- [x] `findall/3`, `bagof/3`, `setof/3` ou similares: `findall/3` em `api.pl:89`, `api.pl:98` e `api.pl:106`, e em `tactics.pl:107` e `generator.pl:90`. Também `aggregate_all(count, ...)` em `analysis.pl:73`.
+- [x] Corte (`!`) ou negação (`\+`), e por que foram necessários: o `!` em `solve/2` (`solver.pl:80`) para na menor solução, sem buscar as mais longas. O `!` em `state_dict/2` (`state.pl:217`) escolhe a direção estado para dict. O `!` em `generator.pl:78` aceita o primeiro puzzle válido. O `\+ occupied(...)` em `engine.pl:87` e o `\+ memberchk(...)` em `analysis.pl:57` descartam passos inválidos e ações desabilitadas.
+- [ ] Programação por restrições (CLP(FD) ou outra): não utilizado.
+- [x] Predicados de ordem superior (`maplist`, `foldl`, `include` e afins): `maplist/3` em `state.pl:221-222` e `api.pl:91`, e `include/3` em `generator.pl:93`.
+- [x] Outro: tabling (`:- table winnable/1` em `solver.pl:61` e `:- table can_win/2` em `analysis.pl:48`) para não reexplorar estados repetidos. Também o se-então-senão `( -> ; )` em `step_wall/5` (`engine.pl:134-142`) e `limit/2` de `library(solution_sequences)` em `analysis.pl:73`.
 
 ### 5.3 Trecho em destaque
 
-<!--
-  Escolha o trecho de Prolog de que o grupo mais se orgulha (ou o mais
-  difícil). Cole o código e explique como ele funciona: o que é declarado,
-  como o Prolog chega à resposta, e por que essa solução é "lógica" e não
-  uma tradução de um algoritmo imperativo.
--->
+Trecho em destaque: `winnable/1`, em `solver.pl:90-94`.
 
 ```prolog
-[trecho]
+winnable(State) :-
+    state_status(State, won).
+winnable(State) :-
+    move(State, _Action, Next),
+    rebase(Next, Rebased),
+    winnable(Rebased).
 ```
 
-[Explicação.]
+O código declara o que é "dar para vencer": um estado é `winnable` se já é uma vitória, ou se existe alguma jogada `move/3` que leve a um estado também `winnable`. Não há laço, pilha de busca, lista de visitados nem escolha explícita de jogada. O `_Action` livre faz o `move/3` oferecer cada jogada válida, e a ordem das cláusulas descreve os dois casos possíveis. Os estados de derrota somem sem teste explícito, porque não são vitória e `move/3` falha neles.
+
+O Prolog chega à resposta por unificação e backtracking. Ele tenta a primeira cláusula e, se ela falha, tenta a segunda. Dentro dela, cada jogada unifica `Next`, a chamada recursiva desce, e uma falha volta à próxima jogada. O `:- table winnable/1` apenas memoriza os estados já resolvidos, sem mudar a definição lógica. Por isso o trecho é programação lógica: ele é a especificação da relação "estado vencível", e a busca em profundidade com poda vem do mecanismo de resolução da linguagem, não de um algoritmo imperativo traduzido.
 
 ## 6. Parte em Elm
 
 ### 6.1 Modelo e mensagens
 
-<!--
-  Os tipos centrais do programa: o Model, o tipo Msg e os custom types do
-  domínio. Explique as escolhas: por que um custom type e não um Bool, por
-  que Maybe ou Result, etc.
--->
-
 ```elm
-[type alias Model = ...]
-[type Msg = ...]
+type Remote a
+    = Loading
+    | Loaded a
+    | Failed Api.Error
+
+
+type Phase
+    = Stopped
+    | PlayingPhase
+    | ChoosingDecree
+    | Animating
+    | WonPhase
+    | LostPhase
+
+
+type alias Model =
+    { puzzles : Remote (List Api.PuzzleEntry)
+    , current : Maybe Current
+    , phase : Phase
+    , pending : Bool
+    , hint : Maybe Api.Hint
+    , solution : Maybe (List Action)
+    , events : List Event
+    , eventQueue : List Event
+    , decreeChoice : Maybe Decree
+    , error : Maybe Api.Error
+    , darkTheme : Bool
+    , padMode : View.PadMode
+    }
+
+
+type Msg
+    = GotPuzzles (Result Api.Error (List Api.PuzzleEntry))
+    | PuzzlesRetryRequested
+    | PuzzleChosen Int
+    | GenerateRequested
+    | GotGenerated (Result Api.Error Api.GeneratedPuzzle)
+    | ActionChosen Action
+    | PadModeChanged View.PadMode
+    | DecreeChosen Decree
+    | DecreeSelectionRequested
+    | DecreeSelectionCancelled
+    | AnimationTick Time.Posix
+    | GotMove (Result Api.Error Api.MoveResult)
+    | HintRequested
+    | GotHint (Result Api.Error Api.Hint)
+    | ApplyHint Action
+    | SolveRequested
+    | GotSolution (Result Api.Error (List Action))
+    | UndoRequested
+    | KeyboardShortcut Keys.KeyPress
+    | Restart
+    | ErrorDismissed
+    | ThemeToggled Bool
 ```
 
-A fase da partida é representada pelo custom type `Phase`: `Stopped`, `PlayingPhase`, `ChoosingDecree`, `Animating`, `WonPhase` e `LostPhase`. O Elm rejeita jogadas fora de `PlayingPhase`, decretos fora de `ChoosingDecree` e reinícios ou trocas de puzzle durante animações/requisições. `Remote` separa carregamento, sucesso e falha; `Result` preserva os erros HTTP; `pending` impede requisições concorrentes. `eventQueue` apresenta os eventos devolvidos pelo Prolog em ordem através de uma subscription temporal.
+O estado da interface é descrito por custom types, e não por `Bool` ou strings soltas. `Phase` diz em que momento a partida está (parada, jogando, escolhendo decreto, animando, vitória, derrota) e o `case` do `update` e da `view` precisa tratar todas as fases, senão o compilador recusa. Pelo mesmo motivo `Action` (`Step`, `Wait`, `Push`, `Rewrite`), `Decree`, `Status` e `Event` são tipos próprios em `Castle.elm`: uma jogada "andar para cima" é `Step Up`, nunca a string `"up"`, então um erro de digitação ou um caso esquecido vira erro de compilação. `Remote a` (`Loading | Loaded a | Failed Api.Error`) substitui o trio "booleano de carregando + valor opcional + erro opcional", que admitiria combinações sem sentido (carregando e falhou ao mesmo tempo). Ausência e falha são `Maybe` (`current`, `hint`, `error`) e `Result` (as mensagens `Got...` carregam `Result Api.Error a`), nunca `null` ou exceção: o tipo obriga a tratar o caso ruim.
 
-[Explicação das escolhas.]
+O campo `pending` garante no máximo uma requisição de jogo em voo. Enquanto ela não volta, o `update` ignora jogar, pedir dica, resolver, reiniciar ou trocar de puzzle (e não apenas desabilita botões na `view`), de modo que uma resposta atrasada nunca sobrescreve uma partida já reiniciada ou trocada. A resposta de uma jogada traz a lista de eventos do turno (cavaleiro andou, muralha se moveu, flecha disparada, etc.). Ela vai para `eventQueue`, e uma subscription `Time.every 350 AnimationTick`, ativa só na fase `Animating`, move um evento por vez para `events` até a fila esvaziar; só então a fase volta a `PlayingPhase`, `WonPhase` ou `LostPhase`, conforme o `Status` devolvido pelo Prolog.
 
 ### 6.2 Conceitos do paradigma funcional utilizados
 
-- [ ] Arquitetura Elm (Model, update, view): [onde]
-- [ ] Custom types e `case` exaustivo: [onde]
-- [ ] `Maybe` e `Result` no lugar de null e exceções: [onde]
-- [ ] Funções de ordem superior e aplicação parcial: [onde]
-- [ ] Composição (`|>`, `>>`): [onde]
-- [ ] Decoders e encoders JSON: [onde]
-- [ ] Comandos e subscriptions (efeitos controlados): [onde]
-- [ ] Imutabilidade e atualização de records: [onde]
-- [ ] Outro: [...]
+- [x] Arquitetura Elm (Model, update, view): `Main.elm:123` (`Model`), `Main.elm:171` (`Msg`), `Main.elm:204` (`update`), `view` (`Main.elm:647`), `subscriptions` em `Main.elm:931`; `Browser.element` em `Main.elm:57`
+- [x] Custom types e `case` exaustivo: `Phase` (`Main.elm:114`), `Remote` (`Main.elm:88`), `Action`/`Decree`/`Status`/`Event` (`Castle.elm:154-195`); `case` sobre `Status` em `phaseForGame` (`Main.elm:588`) e sobre `Event` em `eventLabel` (`Castle.elm:377`)
+- [x] `Maybe` e `Result` no lugar de null e exceções: `Castle.position : Int -> Int -> Maybe Position` (`Castle.elm:76`); `Model.current : Maybe Current` (`Main.elm:125`); `Result Api.Error a` em `Api.puzzles`/`Api.move` (`Api.elm:160`, `Api.elm:172`) e em `fromResponse` (`Api.elm:273`)
+- [x] Funções de ordem superior e aplicação parcial: `List.filter`/`List.map` com lambdas (`Castle.elm:270`, `Castle.elm:104`); `Api.puzzles GotPuzzles` e `Api.move ... GotMove` passam o construtor de `Msg` como função (`Main.elm:216`, `Main.elm:264`); `Decode.map2 Wall positionDecoder ...` aplica o construtor parcialmente (`Api.elm:448`)
+- [x] Composição (`|>`, `>>`): `.game >> phaseForGame` e `.history >> List.isEmpty >> not` (`Main.elm:624`, `Main.elm:900`); pipelines `|> Decode.andThen` (`Api.elm:427`)
+- [x] Decoders e encoders JSON: `positionDecoder` (`Api.elm:422`), `gameStateDecoder` (`Api.elm:362`), `nonNegativeIntDecoder` (`Api.elm:406`), `shadowDecoder` (`Api.elm:389`); encoders com `Encode.object` em `Api.move` (`Api.elm:179`) e `encodeGameState` (`Api.elm:613`); decoder de teclado `keyDecoder` (`Main.elm:943`)
+- [x] Comandos e subscriptions (efeitos controlados): `Cmd Msg` devolvido por `update` e `startRequest` (`Main.elm:427`), requisições em `Api.elm:250` (`Http.request`); `subscriptions` com `Time.every 350 AnimationTick` e `Browser.Events.onKeyDown` (`Main.elm:931-940`)
+- [x] Imutabilidade e atualização de records: `{ model | puzzles = Loaded entries }` (`Main.elm:208`), `{ model | pending = True, error = Nothing }` (`Main.elm:429`); nenhum valor é modificado, `update` devolve um `Model` novo
+- [x] Outro: tipo opaco `Position` (`Castle.elm:58`), cujo construtor não é exportado; a única forma de criar uma posição é `Castle.position` (`Castle.elm:76`), que recusa casas fora do tabuleiro 6x6, tornando estados inválidos impossíveis de representar
 
 ### 6.3 Trecho em destaque
 
+`frontend/src/Castle.elm:76` e `frontend/src/Api.elm:422`:
+
 ```elm
-[trecho]
+position : Int -> Int -> Maybe Position
+position r c =
+    if r >= 0 && r < boardSize && c >= 0 && c < boardSize then
+        Just (Position r c)
+
+    else
+        Nothing
 ```
 
-[Explicação.]
+```elm
+positionDecoder : Decoder Position
+positionDecoder =
+    Decode.map2 Tuple.pair
+        (Decode.field "row" Decode.int)
+        (Decode.field "col" Decode.int)
+        |> Decode.andThen
+            (\( r, c ) ->
+                case Castle.position r c of
+                    Just pos ->
+                        Decode.succeed pos
+
+                    Nothing ->
+                        Decode.fail
+                            ("posição fora do tabuleiro: linha "
+                                ++ String.fromInt r
+                                ++ ", coluna "
+                                ++ String.fromInt c
+                            )
+            )
+```
+
+`Position` é um tipo opaco: o módulo `Castle` exporta o tipo mas não o construtor, então o único caminho para obter uma `Position` é a função `position`, que devolve `Maybe` e só aceita linhas e colunas de 0 a 5. Assim, em qualquer ponto do programa, uma `Position` em mãos é necessariamente uma casa válida do tabuleiro; não existe valor "linha 6" ou "coluna -1" para tratar depois, e o compilador impede que alguém o fabrique.
+
+O `positionDecoder` leva essa garantia até a fronteira com o servidor. Ele lê `row` e `col`, passa o par por `Castle.position` dentro de `Decode.andThen` e, se a casa é inválida, falha explicitamente com uma mensagem (`Decode.fail`), sem valor padrão que esconda uma mudança no contrato da API. A falha sobe como `Err (BadBody ...)` em `fromResponse` e vira um erro mostrado na tela, em vez de um estado corrompido. Tudo é puro: decodificar é uma função de JSON para `Result`, sem efeitos, o que a torna fácil de testar (`frontend/tests/ApiTest.elm`, `frontend/tests/CastleTest.elm`).
 
 ## 7. Integração
 
-<!--
-  Curto: a parte Python não é avaliada. Liste as rotas ou a forma de
-  comunicação e o formato dos dados trocados. Se o grupo não usou Python,
-  explique como Elm e Prolog se comunicam.
--->
+| Rota / chamada      | Entrada             | Saída                                                                  | Predicado Prolog                                                                                           |
+| ------------------- | ------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `GET /api/puzzles`  | nenhuma             | lista de `{id, name, game}`, uma por fase                              | `api_puzzles/1`                                                                                            |
+| `POST /api/move`    | `{state, action}`   | `{game, events}`: estado depois da jogada e eventos do turno, em ordem | `api_move/3`                                                                                               |
+| `POST /api/solve`   | `{state}`           | `{actions}`: plano mais curto a partir do estado                       | `api_solve/2` (e `api_solve/3`, com limite em segundos)                                                    |
+| `POST /api/hint`    | `{state}`           | `{action, reason}`: próxima jogada e o motivo em português             | `api_hint/2` (e `api_hint/3`)                                                                              |
+| `GET /api/generate` | `?seed=N`, opcional | `{seed, game}`: puzzle com solução; mesma semente, mesmo puzzle        | `api_generate/1` (sem semente) e `api_generate/2` (com semente); `api_generate/3` aceita o limite de tempo |
 
-| Rota / chamada | Entrada | Saída | Predicado Prolog |
-|----------------|---------|-------|------------------|
-| [`POST /api/...`] | [...] | [...] | [`...`] |
-| `GET /api/generate` | `?seed=N`, opcional | `{seed, game}` | `api_generate/1,2` (`backend/prolog/api.pl:217`), que chama `generate/2` |
+Quando o Prolog recusa o pedido (`invalid_state`, `invalid_action`, `illegal_move`, `game_over`, `unsolvable`, `search_timeout`, `invalid_seed`, `generation_failed`), `main.py` responde HTTP 422 com `{"detail": "<mensagem em português>"}`. Corpo malformado também vira 422 com `detail` em texto.
 
 ## 8. Testes e validação
 
-<!--
-  Como o grupo sabe que o sistema funciona? Testes automatizados (plunit,
-  pytest, elm-test), roteiros de teste manual, casos de borda verificados.
--->
-
-- [O que foi testado e como.]
-- [Casos de borda considerados.]
-- Fases 4 e 5 (`test_analysis.pl`): com `requires/2`, a 4 exige reescrever e a 5 exige empurrar; as duas têm solução mínima única. `test_integration.py` joga os dois pela API.
-- `generate/2` (`test_generator.pl`): para várias sementes, o puzzle tem solução dentro do limite, está bem formado, não é trivial e repete com a mesma semente. Pela API, um puzzle gerado é vencido seguindo as dicas.
+- **PLUnit no Prolog (218 testes, todos passando em `make test-prolog`):** `test_state.pl` (38), `test_engine.pl` (38), `test_solver.pl` (18), `test_tactics.pl` (47), `test_hint.pl` (7), `test_api.pl` (37), `test_analysis.pl` (22) e `test_generator.pl` (11). Cobrem conversão estado/JSON, turno, busca, ameaças, dicas, fachada e geração.
+- **pytest no backend (24 testes passando):** `backend/tests/test_api.py` e `backend/tests/test_integration.py` rodam com o Prolog real por trás do FastAPI, sem mocks. A integração joga as fases até vencer seguindo as dicas, confere que toda ação oferecida é aceita e vence puzzles gerados por semente. Também confere que as mensagens de erro cobrem todos os códigos de `api.pl` e que o contrato bate com as fixtures do Elm.
+- **elm-test no frontend (132 testes passando):** `frontend/tests/ApiTest.elm`, `CastleTest.elm` e `KeysTest.elm` testam decoders, regras puras do domínio e teclado.
+- **Validador `scripts/validar_entrega.py`:** confere a forma do `RELATORIO.md` (campos preenchidos, tabelas, seções, arquivos referenciados existentes) antes da entrega.
+- **Casos de borda cobertos:** estado ou ação inválidos, jogada ilegal e partida já encerrada (`game_over`) na fachada; derrota por esperar até o limite de turnos; fase sem solução (`unsolvable`); timeout de busca em solve, hint e geração (`search_timeout`), com teste de que a busca volta a funcionar depois do timeout; semente não inteira (`invalid_seed`); flecha refletida pelo decreto `reflect` e ameaças que seguem o alvo; arqueiro empurrado contra a muralha; contato com a sombra (derrota por `caught`) e espelhamento que evita o contato.
 
 ## 9. Limitações e problemas conhecidos
 
-<!--
-  Seja honesto. Um problema conhecido e bem descrito vale mais que um
-  problema escondido que o avaliador descobre sozinho.
--->
-
-- [Limitação ou bug conhecido, e em que situação acontece.]
-- [O que o grupo faria com mais tempo.]
-- A geração costuma levar de 0,2 s a 5 s, mas uma semente chegou a 6,5 s nas medições. Se passar de 10 s, a API devolve "A busca demorou demais." e basta pedir outro puzzle. Os tabuleiros gerados são pequenos (até 10 jogadas na solução) para a busca caber nesse tempo.
-- A mesma semente gera o mesmo puzzle só na mesma versão do SWI-Prolog, porque o sorteio depende do gerador aleatório dele.
+- **A geração é variável e tem teto de tempo.** Cada tabuleiro sorteado passa pelo solver (até 40 tentativas por semente), então o tempo muda bastante de semente para semente. Há um limite de 10 s; se estourar, a API devolve `search_timeout`. O mesmo limite vale para `solve` e `hint`, e uma fase mais difícil do que as cadastradas pode estourar a busca.
+- **A reprodutibilidade da semente depende do SWI-Prolog.** A mesma semente só devolve o mesmo puzzle na mesma versão do SWI-Prolog, pois o gerador usa `set_random/1` e `random_between/3` do sistema. Não garantimos o mesmo resultado entre versões.
+- **A busca pela solução é por força bruta com profundidade limitada.** Ela tem profundidade máxima (10 turnos) e não usa heurística. Por isso a dica e a solução podem falhar ou demorar em estados mais complexos, e o conjunto de fases é pequeno.
+- **Com mais tempo, faríamos** uma busca mais eficiente (por exemplo, com heurística de distância), calibraríamos a dificuldade dos puzzles gerados e adicionaríamos testes de interface ponta a ponta no navegador (hoje o Elm só é testado em funções puras e decoders).
 
 ## 10. Contribuição de cada integrante
 
-<!--
-  O que cada pessoa fez. Deve ser coerente com o histórico de commits do
-  repositório. Todos os integrantes precisam concordar com esta tabela.
--->
-
-| Integrante | Principais contribuições |
-|------------|--------------------------|
-| [Nome]     | [...] |
-| [Nome]     | [...] |
-| [Nome]     | [...] |
-| [Nome]     | [...] |
-| [Nome]     | [...] |
-
-<!--
-  Além desta tabela, que é do grupo, cada integrante entrega uma avaliação
-  360 graus individual no SEU repositório do GitHub Classroom, em
-  avaliacao-360/<matricula>.md. Veja o modelo em avaliacao-360/TEMPLATE.md.
--->
+| Integrante                     | Principais contribuições                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Vitor Valerio Hoffmann         | Interface: reorganizou os controles da partida em blocos — Movimento, Ações especiais, Ajuda (`8518a13`) — e corrigiu a animação do turno, em que as peças pulavam ao destino antes de deslizar (`fdd6432`). Mecânica Sombra/Eco de ponta a ponta: o campo `Shadow` no estado (`78b4882`), `move_shadow/4` com derrota por contato no Prolog (`f4efd5f`), o modelo, o decoder e o desenho da sombra no Elm (`37cd548`), a fase 6 "A Sombra" (`e2cef41`) e a sincronia do README e do RELATORIO com as fases (`173400e`).                                                                                                                          |
+| Atyrson Souto da Silva         | Fases manuais 4 "O Espelho da Muralha" e 5 "O Escudo Empurrado", com arqueiros (`7f3690c`), jogadas pela API nos testes (`0c1f1ed`). Extras de análise e geração: `count_solutions/3` no solver (`5953d60`) e `generate/2`, que gera e testa puzzles solucionáveis a partir de uma semente (`f720cdd`), exposto como `GET /api/generate` (`730fd50`). No Elm: `Api.generate` e o decoder do puzzle gerado (`1c8121b`) e o botão de puzzle aleatório (`7c88453`). Documentou a rota no README (`04a8099`) e as extensões no relatório (`fb88399`), e ajustou a leitura UTF-8 em `test_api.py` (`0be5666`).                                         |
+| Vinicius Angelo de Brito Vieira                | Apresentação no Elm: desenho das peças, legenda, barra de turno e etiquetas de decreto (`e361c24`) e os eventos do último turno no tabuleiro (`ce04f25`); extração da renderização para `View.elm` (`33591cb`). Rejeição de turno e limite negativos no decoder (`d297ab8`), teste jogando partidas inteiras pela API (`e126230`) e a documentação de execução, testes e do contrato JSON (`533f104`, `740d9e4`, `887817c`).                                                                                                                                                                                                                      |
+| Vinicius Castelo Ferreira      | Arquitetura Elm e controle da partida: o fluxo de fases e a ordem dos eventos no Main (`6067022`), o commit inicial do frontend (`81a88c8`) e um ajuste no JSON (`b9f7bf7`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Pedro Henrique Ferreira        | Mecânicas táticas em Prolog: trajetória das flechas e ameaças (`224a60e`), fogo amigo de flechas refletidas (`682c217`), reescrita de decretos (`aee8b48`), empurrão de arqueiros (`a4cb040`), integração do fogo amigo no turno com `arrow_fired` (`fd57ad5`) e `hint/2` com justificativa (`a2107e0`). Fases nomeadas auditadas (`fad819a`) e seus títulos na API (`409412f`), com os helpers de turno no solver (`edf7d85`). Frontend: tabuleiro com pips, modo reflect e d-pad (`f439082`), tema medieval e sprites (`8ecb070`, `9cb4fde`), módulo de atalhos (`2f280d3`) e a ligação de teclas, desfazer e aplicar-dica no Main (`7a2970c`). |
+| Pedro Henrique Braga de Morais | Domínio e comunicação no Elm: o módulo `Castle` com elm-test (`54a2f36`), o `Api` com decoders e encoders estritos e as fixtures (`49fc4ca`, `6454f96`) e a tela mínima do Castelo no lugar do Sudoku (`acec54f`). Backend: a fachada Prolog com testes de costura PLUnit (`c7da0ee`) e a exposição via FastAPI (`96d11d4`). Testes da API — fixtures do Elm, ameaças e derrota por flecha, eventos (`2721d89`, `16541e5`, `dd1285b`) — e correções em `requires/3` e nos atalhos (`427202a`, `b3e3950`).                                                                                                                                         |
+| Limírio Correia Guimarães      | Base do núcleo em Prolog: a representação do estado, o motor de turnos e o solver (`d1aaeae`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## 11. Fontes, código de terceiros e uso de IA
 
-<!--
-  Declare tudo o que não foi escrito pelo grupo. Declarar não tira pontos;
-  deixar de declarar pode anular o trabalho.
--->
+**Código reaproveitado.** O grupo partiu do projeto-modelo "Sudoku em Prolog + Elm", fornecido pelo professor Fábio Macêdo Mendes (commits de outubro de 2026 no histórico do repositório). Dele mantivemos a estrutura de integração: a ponte `janus-swi` entre Python e SWI-Prolog, a API FastAPI (`backend/app/main.py` e `backend/app/prolog.py`, que adaptamos às nossas rotas), o setup do frontend com Vite, Tailwind e daisyUI e o `Makefile` (ampliado). O conteúdo do jogo, porém, foi reescrito: o módulo `sudoku.pl` e seus testes foram removidos e substituídos por `state.pl`, `engine.pl`, `tactics.pl`, `solver.pl`, `analysis.pl`, `generator.pl`, `hint.pl` e `api.pl`, todos escritos pelo grupo para o Castelo Inquieto (com testes `test_*.pl`). No frontend, `Sudoku.elm` deu lugar a `Castle.elm` (domínio), `Api.elm` (decoders e chamadas HTTP), `Main.elm` (modelo, `update` e fases do jogo), `View.elm` (renderização) e `Keys.elm` (teclado), além dos estilos e sprites do jogo e dos testes em Elm.
 
-**Código reaproveitado.** [Ex.: "Partimos do template do Sudoku. Mantivemos
-a integração Python e a estrutura do frontend; o arquivo `x.pl` e os
-módulos `Y.elm` e `Z.elm` foram escritos pelo grupo."]
+**Referências.**
 
-**Referências.** [Livros, documentação, tutoriais, repositórios consultados.]
+- SWI-Prolog, manual de referência: <https://www.swi-prolog.org/pldoc/doc_for?object=manual>
+- SWI-Prolog, tabling (seção "Tabling" do manual): <https://www.swi-prolog.org/pldoc/man?section=tabling>
+- Janus, ponte entre Python e SWI-Prolog: <https://www.swi-prolog.org/pldoc/man?section=janus>
+- Elm, guia oficial: <https://guide.elm-lang.org/>
+- Elm, documentação dos pacotes (`elm/json`, `elm/http`, `elm/browser`): <https://package.elm-lang.org/>
+- FastAPI, documentação: <https://fastapi.tiangolo.com/>
+- Tailwind CSS, documentação: <https://tailwindcss.com/docs>
+- daisyUI, documentação: <https://daisyui.com/docs/>
+- Vite, guia: <https://vite.dev/guide/>
 
 **Uso de ferramentas de IA.**
 
-- **Faixa de uso no código:** [nenhum | pontual | auxiliar | intensivo]
-  <!--
-    nenhum: não usou. pontual: autocompletar, dúvidas, explicar erros.
-    auxiliar: trechos gerados pela IA e revisados pelo grupo. intensivo: a
-    IA escreveu a maior parte do código. Veja o efeito em AVALIACAO.md,
-    seção 1.5. Não declarar anula o trabalho; declarar não tira pontos.
-  -->
+- **Faixa de uso no código:** intensivo
 
-| Ferramenta | Para que foi usada | Como o grupo verificou o resultado |
-|------------|--------------------|------------------------------------|
-| [Nome ou "nenhuma"] | [...] | [...] |
+| Ferramenta         | Para que foi usada                                                                                                    | Como o grupo verificou o resultado                                                                                             |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Claude (Anthropic) | Gerar e revisar código Prolog, Elm e Python, os testes e esta documentação, a partir das decisões de design do grupo. | Rodando toda a suíte de testes (PLUnit, pytest e elm-test), revisando cada trecho e conferindo as referências `arquivo:linha`. |
 
 ## 12. Apresentação oral
 
-<!--
-  A apresentação tem 15 minutos e acontece no final do semestre. Uma
-  divisão que costuma funcionar: 2 min de contexto, 5 min de demonstração
-  do sistema funcionando, 6 min mostrando o código Prolog e Elm mais
-  interessante, 2 min de limitações e aprendizados. Todos os integrantes
-  devem falar.
-
-  Preencha esta seção antes da apresentação.
--->
-
-- **Slides:** [mesmo caminho indicado na seção 1, ou "não há"]
+- **Slides:** a preencher
 - **Roteiro:**
 
-| Parte | Duração | Quem apresenta |
-|-------|:-------:|----------------|
-| [Contexto e objetivo] | [2 min] | [Nome] |
-| [Demonstração] | [5 min] | [Nome] |
-| [Código Prolog] | [3 min] | [Nome] |
-| [Código Elm] | [3 min] | [Nome] |
-| [Limitações e aprendizados] | [2 min] | [Nome] |
+| Parte                     | Duração | Quem apresenta                                             |
+| ------------------------- | :-----: | ---------------------------------------------------------- |
+| Contexto e objetivo       |  2 min  | Vitor Valerio Hoffmann                                     |
+| Demonstração              |  5 min  | Atyrson Souto da Silva e Vinicius Angelo de Brito Vieira                   |
+| Código Prolog             |  3 min  | Pedro Henrique Ferreira e Limírio Correia Guimarães        |
+| Código Elm                |  3 min  | Pedro Henrique Braga de Morais                             |
+| Limitações e aprendizados |  2 min  | Vinicius Castelo Ferreira                                  |
 
 ## 13. Reflexão sobre os paradigmas
 
-<!--
-  De 1 a 3 parágrafos. Perguntas que podem ajudar:
-  - O que ficou mais simples em Prolog do que seria numa linguagem
-    imperativa? E o que ficou mais difícil?
-  - O que o compilador do Elm impediu que desse errado?
-  - Como a forma de pensar mudou entre as duas linguagens?
--->
+Em Prolog, o que mais simplificou o trabalho foi a busca. Em `solver.pl`, `winnable/1` diz apenas que um estado é vencível se já está vencido ou se existe um `move/3` para um próximo estado vencível; a exploração das alternativas, a volta atrás e a falha dos caminhos de derrota vêm do backtracking, sem laço nem pilha explícita. O mesmo vale para `solve/2`: `between/3` testa profundidades crescentes e o corte guarda a primeira solução, que é a mais curta. Como o estado é um termo imutável, desfazer uma jogada é só voltar ao termo anterior, e descrevemos o que é vencer em vez de programar passo a passo como vencer. Em uma linguagem imperativa, teríamos de escrever a pilha de busca, copiar ou restaurar o tabuleiro e tratar cada caso de falha.
 
-[Reflexão.]
+Em compensação, o controle fino ficou mais difícil. Precisamos decidir onde o corte é seguro, cuidar da ordem das cláusulas e perceber que a mesma posição era revisitada por caminhos diferentes: foi isso que levou ao `:- table winnable/1` (e a `can_win/2` em `analysis.pl`), com `abolish_all_tables` entre buscas. Desempenho e terminação passam a depender de propriedades da busca que o código, lido de forma declarativa, não mostra, e erros de tabling ou de corte são mais difíceis de depurar do que um laço errado.
 
----
-
-<!--
-  CHECKLIST ANTES DE ENTREGAR (apague esta seção depois de conferir)
-
-  - [ ] `uv run scripts/validar_entrega.py` termina sem erros.
-  - [ ] Todos os integrantes, com matrícula e turma, estão na seção 1.
-  - [ ] O commit ou tag da seção 1 existe no repositório e é a versão final.
-  - [ ] As instruções da seção 3 funcionam numa máquina sem nada instalado
-        além dos requisitos listados.
-  - [ ] Os locais indicados (arquivo:linha) conferem com o commit entregue.
-  - [ ] As seções 10 e 11 foram revisadas por todo o grupo.
-  - [ ] Se há slides, o arquivo está no repositório e o caminho da seção 1
-        está certo.
-  - [ ] Cada integrante entregou a própria avaliação 360 graus no seu
-        repositório individual, em avaliacao-360/<matricula>.md.
-  - [ ] Nenhum texto entre [colchetes] ou comentário de instrução sobrou.
--->
+Em Elm, o compilador funcionou como parceiro de revisão. O tipo `Phase` (`Stopped`, `PlayingPhase`, `ChoosingDecree`, `Animating`, `WonPhase`, `LostPhase`) e o `case` exaustivo nos obrigam a tratar todas as fases, de modo que estados incoerentes, como "venceu e está escolhendo decreto", não são representáveis. Em `Castle.elm`, `Position` é um tipo opaco que só se cria por `position : Int -> Int -> Maybe Position`, então uma casa fora do tabuleiro 6x6 não passa pelo compilador. Os decoders de `Api.elm` são estritos: se o JSON vindo do Prolog não tiver o formato esperado, o erro aparece na fronteira e não como um valor `undefined` adiante. Com a pureza da linguagem, todo efeito passa por `Cmd` e `update`, e isso deixou o comportamento mais previsível. A diferença de mentalidade é que, em Prolog, descrevemos relações e deixamos o motor procurar, e o esforço vai para conter a busca. Em Elm, modelamos os dados para que o erro não seja expressável, e o esforço vai para os tipos. Em ambos, pensar nas regras antes do procedimento acabou sendo mais útil do que pensar em laços e variáveis mutáveis.

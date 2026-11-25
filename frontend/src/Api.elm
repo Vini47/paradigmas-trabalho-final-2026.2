@@ -370,6 +370,34 @@ gameStateDecoder =
         (Decode.field "turn" nonNegativeIntDecoder)
         (Decode.field "limit" nonNegativeIntDecoder)
         (Decode.field "status" statusDecoder)
+        |> andMap shadowDecoder
+
+
+{-| Encadeia o nono campo do estado, já que `Json.Decode` só vai até `map8`.
+`andMap decoderDoCampo decoderDaFunção` aplica a função ao valor do campo.
+-}
+andMap : Decoder a -> Decoder (a -> b) -> Decoder b
+andMap =
+    Decode.map2 (|>)
+
+
+{-| A sombra é um campo OPCIONAL: a chave `shadow` só existe quando o puzzle
+usa o Eco. Ausente, é `Nothing`; presente, tem de ser uma posição válida (um
+`shadow` malformado faz o decoder falhar, como os demais campos). Não há valor
+padrão que esconda uma mudança no contrato.
+-}
+shadowDecoder : Decoder (Maybe Position)
+shadowDecoder =
+    Decode.maybe (Decode.field "shadow" Decode.value)
+        |> Decode.andThen
+            (\present ->
+                case present of
+                    Nothing ->
+                        Decode.succeed Nothing
+
+                    Just _ ->
+                        Decode.map Just (Decode.field "shadow" positionDecoder)
+            )
 
 
 {-| Turno e limite: inteiros a partir de 0, a mesma regra de `state_dict/2`
@@ -511,6 +539,11 @@ eventDecoder =
                     "archer_removed" ->
                         Decode.map ArcherRemoved (Decode.field "at" positionDecoder)
 
+                    "shadow_moved" ->
+                        Decode.map2 ShadowMoved
+                            (Decode.field "from" positionDecoder)
+                            (Decode.field "to" positionDecoder)
+
                     "decree_rewritten" ->
                         Decode.map DecreeRewritten (Decode.field "decree" decreeDecoder)
 
@@ -548,7 +581,8 @@ statusDecoder =
 
 lossReasonDecoder : Decoder LossReason
 lossReasonDecoder =
-    enumDecoder "motivo de derrota" [ ( "threatened", Threatened ), ( "turn_limit", TurnLimit ) ]
+    enumDecoder "motivo de derrota"
+        [ ( "threatened", Threatened ), ( "turn_limit", TurnLimit ), ( "caught", Caught ) ]
 
 
 {-| Lê uma string e a troca pelo valor correspondente da tabela. Texto fora da
@@ -579,20 +613,35 @@ enumDecoder name table =
 encodeGameState : GameState -> Encode.Value
 encodeGameState state =
     Encode.object
-        [ ( "knight", encodePosition state.knight )
-        , ( "exit", encodePosition state.exit )
-        , ( "walls", Encode.list (\w -> encodePiece w.position w.direction) state.walls )
-        , ( "archers", Encode.list (\a -> encodePiece a.position a.direction) state.archers )
-        , ( "decrees"
-          , Encode.object
+        ([ ( "knight", encodePosition state.knight )
+         , ( "exit", encodePosition state.exit )
+         , ( "walls", Encode.list (\w -> encodePiece w.position w.direction) state.walls )
+         , ( "archers", Encode.list (\a -> encodePiece a.position a.direction) state.archers )
+         , ( "decrees"
+           , Encode.object
                 [ ( "wall", Encode.string (wallEffectToString state.decrees.wall) )
                 , ( "push", Encode.string (pushRangeToString state.decrees.push) )
                 ]
-          )
-        , ( "turn", Encode.int state.turn )
-        , ( "limit", Encode.int state.limit )
-        , ( "status", Encode.string (statusToString state.status) )
-        ]
+           )
+         , ( "turn", Encode.int state.turn )
+         , ( "limit", Encode.int state.limit )
+         , ( "status", Encode.string (statusToString state.status) )
+         ]
+            ++ encodeShadow state.shadow
+        )
+
+
+{-| A chave `shadow` só é enviada quando há sombra, igual ao `state_dict/2`
+do Prolog: um estado sem sombra tem o mesmo JSON de antes da mecânica.
+-}
+encodeShadow : Maybe Castle.Position -> List ( String, Encode.Value )
+encodeShadow maybeShadow =
+    case maybeShadow of
+        Just pos ->
+            [ ( "shadow", encodePosition pos ) ]
+
+        Nothing ->
+            []
 
 
 encodeAction : Action -> Encode.Value

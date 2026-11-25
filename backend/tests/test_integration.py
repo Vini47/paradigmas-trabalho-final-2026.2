@@ -67,7 +67,7 @@ def test_waiting_until_the_limit_loses_the_game():
     assert body["game"]["actions"] == []
 
 
-@pytest.mark.parametrize("puzzle_id", [1, 2, 3, 4, 5])
+@pytest.mark.parametrize("puzzle_id", [1, 2, 3, 4, 5, 6])
 def test_every_offered_action_is_accepted(puzzle_id):
     # A tela desenha um botão para cada ação de `game.actions`. Nenhum desses
     # botões pode levar a um 422.
@@ -115,6 +115,17 @@ def test_puzzle_5_is_won_by_pushing_an_archer():
     assert pushes == [
         {"type": "archer_pushed", "from": {"row": 2, "col": 4}, "to": {"row": 3, "col": 4}}
     ]
+
+
+def test_puzzle_6_is_won_by_dodging_the_shadow():
+    # A Sombra: a sombra espelha cada passo. A solução dá a volta e, nos
+    # últimos passos, a prende na borda esquerda (o espelho sairia do
+    # tabuleiro), então o cavaleiro fecha o caminho sem encostar nela.
+    state, events = play_solution(6)
+    assert state["status"] == "won"
+    # A sombra aparece na tela e andou durante a partida.
+    assert state["shadow"] is not None
+    assert any(e["type"] == "shadow_moved" for e in events)
 
 
 @pytest.mark.parametrize("seed", [1, 2])

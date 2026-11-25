@@ -172,12 +172,12 @@ test(puzzles_listed_by_id) :-
     findall(Id, member(_{id: Id, name: _, game: _}, Puzzles), Ids),
     findall(Id, puzzle(Id, _, _), Expected),
     Ids == Expected,
-    Ids == [1, 2, 3, 4, 5],
+    Ids == [1, 2, 3, 4, 5, 6],
     plain(Puzzles).
 
 test(puzzles_have_names,
      true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
-               'O Espelho da Muralha', 'O Escudo Empurrado'])) :-
+               'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     api_puzzles(Puzzles),
     findall(Name, (member(Puzzle, Puzzles), get_dict(name, Puzzle, Name)), Names).
 

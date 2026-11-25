@@ -254,6 +254,8 @@
   --exit-color: var(--color-success);
   --wall-color: var(--color-neutral);
   --archer-color: var(--color-secondary);
+  /* Eco do cavaleiro: um neutro escuro com um toque da cor dele. */
+  --shadow-color: color-mix(in oklch, var(--color-primary) 35%, var(--color-neutral));
   --threatened-color: var(--color-error);
   --brick-mortar: color-mix(in oklch, var(--color-neutral-content) 22%, transparent);
 
@@ -441,6 +443,17 @@
   /* Área de mensagens com altura fixa, para o layout não "pular". */
   .message-area {
     @apply flex min-h-14 items-center;
+  }
+
+  /* Comandos da partida em três blocos (Movimento, Ações especiais, Ajuda),
+     um sob o outro. Cada bloco ocupa a largura do painel, então os botões
+     ficam alinhados com o tabuleiro ao lado. */
+  .controls {
+    @apply flex flex-col gap-4;
+  }
+
+  .control-group {
+    @apply flex flex-col gap-2;
   }
 
   /* ---------- Lista de puzzles ---------- */
@@ -638,6 +651,23 @@
     box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--archer-color) 80%, black);
   }
 
+  /* Sombra (Eco): um cavaleiro fantasma, translúcido e escuro. Espelha o
+     passo do cavaleiro; encostar nela é derrota. */
+  .piece--shadow {
+    width: 72%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    font-size: calc(var(--cell) * 0.5);
+    background: color-mix(in oklch, var(--shadow-color) 70%, transparent);
+    color: color-mix(in oklch, var(--color-base-100) 75%, transparent);
+    box-shadow: 0 4px 10px -4px color-mix(in oklch, var(--shadow-color) 85%, black);
+  }
+
+  /* Casa da sombra: um véu escuro por baixo do fantasma. */
+  .cell--shadow {
+    background-color: color-mix(in oklch, var(--shadow-color) 12%, transparent);
+  }
+
   /* ---------- Setas de direção ----------
      O símbolo ➤ aponta para a direita. `rotate` gira o símbolo para as
      outras direções; o ângulo cresce no sentido horário. */
@@ -699,6 +729,16 @@
     from {
       translate: calc(var(--dc) * var(--cell)) calc(var(--dr) * var(--cell));
     }
+  }
+
+  /* Peça segura na casa antiga: o movimento dela ainda está na fila. Ela fica
+     parada exatamente no ponto de onde a animação de chegada vai começar (o
+     mesmo `translate` do `from` acima), então, quando o evento é revelado, ela
+     desliza a partir daqui — sem saltar ao destino e voltar. */
+  .piece--holding {
+    position: relative;
+    z-index: 2;
+    translate: calc(var(--dc) * var(--cell)) calc(var(--dr) * var(--cell));
   }
 
   /* Casa de onde uma peça saiu: um contorno tracejado que some. */

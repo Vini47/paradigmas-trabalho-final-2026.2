@@ -1,6 +1,5 @@
 module View exposing
     ( PadMode(..)
-    , actions
     , board
     , events
     , hint
@@ -54,9 +53,17 @@ import Html.Keyed as Keyed
 {-| O tabuleiro 6x6 da partida, com a legenda das peças embaixo, ou o convite
 para escolher um puzzle quando ainda não há partida.
 
-`turnEvents` são os eventos do último turno. Eles viram marcas nas casas
-(de onde a peça saiu, por onde a flecha passou...), e o CSS anima essas
-marcas uma vez.
+A tela SEMPRE desenha o estado final do turno (`game`). As peças que se moveram
+aparecem, então, já no destino. Para animar sem "pulo", os eventos do turno
+chegam em dois grupos:
+
+  - `done` são os eventos já revelados. Cada movimento vira uma marca que o CSS
+    anima UMA vez: a peça desliza da casa antiga até a atual.
+  - `pending` são os eventos ainda na fila. Enquanto o movimento de uma peça não
+    foi revelado, ela é SEGURADA na casa antiga (um `translate` estático, sem
+    animação), em vez de ficar parada no destino. Quando o evento é revelado, a
+    peça desliza a partir exatamente desse ponto — sem saltar para o destino e
+    voltar.
 
 O tabuleiro fica dentro de um `Html.Keyed`, com o número do turno como chave.
 Quando o turno muda, a chave muda, e o Elm cria o tabuleiro de novo em vez de
@@ -65,14 +72,14 @@ isso, uma peça que se move duas vezes seguidas para o mesmo lado animaria só
 na primeira.
 
 -}
-board : Maybe Game -> List Event -> Html msg
-board maybeGame turnEvents =
+board : Maybe Game -> List Event -> List Event -> Html msg
+board maybeGame done pending =
     case maybeGame of
         Just game ->
             div [ class "board-area" ]
                 [ Keyed.node "div"
                     [ class "board-frame" ]
-                    [ ( String.fromInt game.state.turn, viewBoard game turnEvents ) ]
+                    [ ( String.fromInt game.state.turn, viewBoard game done pending ) ]
                 , legend
                 ]
 
@@ -80,15 +87,15 @@ board maybeGame turnEvents =
             div [ class "board-placeholder" ] [ text "Escolha um puzzle para começar." ]
 
 
-viewBoard : Game -> List Event -> Html msg
-viewBoard game turnEvents =
+viewBoard : Game -> List Event -> List Event -> Html msg
+viewBoard game done pending =
     div
         [ class "board"
         , classList [ ( "board--reflect", game.state.decrees.wall == Reflect ) ]
         , attribute "role" "group"
         , attribute "aria-label" "Tabuleiro"
         ]
-        (List.map (\position -> viewCell game (cellMarks game turnEvents position) position) Castle.allPositions
+        (List.map (\position -> viewCell game (cellMarks game done pending position) position) Castle.allPositions
             ++ [ viewBanner game.state.status ]
         )
 
@@ -114,7 +121,11 @@ zero ou mais marcas, conforme a casa em que aconteceu.
 -}
 type Mark
     = Arrived Int Int
+    | Holding Int Int
     | Departed
+    | ShadowArrived Int Int
+    | ShadowHolding Int Int
+    | ShadowDeparted
     | Bounced
     | ArrowStep Int
     | Removed
@@ -122,12 +133,17 @@ type Mark
 
 
 {-| `Arrived dr dc`: uma peça chegou aqui vindo de `dr` linhas e `dc` colunas
-de distância. O CSS usa essa diferença para fazer a peça sair da casa antiga
-e deslizar até esta.
+de distância. O CSS usa essa diferença para a peça sair da casa antiga e
+deslizar até esta.
+
+`Holding dr dc` é o mesmo deslocamento, mas de um movimento AINDA na fila: a
+peça fica segura na casa antiga (sem animação) até o evento ser revelado.
+
 -}
-cellMarks : Game -> List Event -> Position -> List Mark
-cellMarks game turnEvents here =
-    List.concatMap (eventMarks game here) turnEvents
+cellMarks : Game -> List Event -> List Event -> Position -> List Mark
+cellMarks game done pending here =
+    List.concatMap (eventMarks game here) done
+        ++ List.concatMap (holdingMarks here) pending
 
 
 eventMarks : Game -> Position -> Event -> List Mark
@@ -153,6 +169,9 @@ eventMarks game here event =
         ArcherRemoved at ->
             when (at == here) Removed
 
+        ShadowMoved from to ->
+            shadowMovedMarks here from to
+
         KnightWaited ->
             when (game.state.knight == here) Waited
 
@@ -173,6 +192,65 @@ movedMarks here from to =
 
     else if here == from then
         [ Departed ]
+
+    else
+        []
+
+
+{-| Como `movedMarks`, mas para a sombra. A sombra é desenhada por cima da peça
+da casa (pode ser o próprio cavaleiro, no turno do contato), então ela tem
+marcas PRÓPRIAS: assim o deslizamento dela usa a origem da sombra, e não a do
+cavaleiro que terminou na mesma casa.
+-}
+shadowMovedMarks : Position -> Position -> Position -> List Mark
+shadowMovedMarks here from to =
+    if here == to then
+        [ ShadowArrived (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else if here == from then
+        [ ShadowDeparted ]
+
+    else
+        []
+
+
+{-| As marcas de um evento AINDA na fila. Só os movimentos importam: a peça já
+está desenhada no destino (estado final), e `Holding` a segura na casa de
+origem até o evento ser revelado. Os demais eventos (flecha, eliminação...) não
+geram marca enquanto pendentes; eles só aparecem quando revelados.
+-}
+holdingMarks : Position -> Event -> List Mark
+holdingMarks here event =
+    case event of
+        KnightMoved from to ->
+            heldAt here from to
+
+        WallMoved from to ->
+            heldAt here from to
+
+        ArcherPushed from to ->
+            heldAt here from to
+
+        ShadowMoved from to ->
+            shadowHeldAt here from to
+
+        _ ->
+            []
+
+
+heldAt : Position -> Position -> Position -> List Mark
+heldAt here from to =
+    if here == to then
+        [ Holding (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
+
+    else
+        []
+
+
+shadowHeldAt : Position -> Position -> Position -> List Mark
+shadowHeldAt here from to =
+    if here == to then
+        [ ShadowHolding (Castle.row from - Castle.row to) (Castle.col from - Castle.col to) ]
 
     else
         []
@@ -204,6 +282,7 @@ legend =
         , item "cell--exit" (viewPiece [] ExitPiece) "Saída"
         , item "cell--wall" (viewPiece [] (WallPiece Right)) "Muralha (anda na direção da seta)"
         , item "cell--archer" (viewPiece [] (ArcherPiece Right)) "Arqueiro (atira na direção da seta)"
+        , item "cell--shadow" (viewPiece [] ShadowPiece) "Sombra (espelha o passo do cavaleiro)"
         , item "cell--threatened" [] "Casa ameaçada por flecha"
         ]
 
@@ -217,30 +296,31 @@ viewCell game marks position =
         threatened =
             Castle.isThreatened game position
 
-        arrival =
-            List.filterMap arrivedFrom marks |> List.head
+        shadowHere =
+            game.state.shadow == Just position
 
         pieceAttributes =
-            case arrival of
-                Just ( dr, dc ) ->
-                    [ class "piece--arrived"
-                    , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
-                    ]
+            slideAttributes
+                (List.filterMap arrivedFrom marks |> List.head)
+                (List.filterMap heldFrom marks |> List.head)
 
-                Nothing ->
-                    []
+        shadowAttributes =
+            slideAttributes
+                (List.filterMap shadowArrivedFrom marks |> List.head)
+                (List.filterMap shadowHeldFrom marks |> List.head)
     in
     div
         ([ class "cell"
          , class (Maybe.map pieceClass piece |> Maybe.withDefault "")
          , classList
             [ ( "cell--threatened", threatened )
-            , ( "cell--departed", List.member Departed marks )
+            , ( "cell--shadow", shadowHere )
+            , ( "cell--departed", List.member Departed marks || List.member ShadowDeparted marks )
             , ( "cell--bounced", List.member Bounced marks )
             , ( "cell--waited", List.member Waited marks )
             ]
          , attribute "role" "img"
-         , attribute "aria-label" (cellLabel position piece threatened)
+         , attribute "aria-label" (cellLabel position piece threatened shadowHere)
          ]
             ++ arrowAttributes marks
         )
@@ -251,13 +331,73 @@ viewCell game marks position =
                 else
                     []
                )
+            ++ (if shadowHere then
+                    viewPiece shadowAttributes ShadowPiece
+
+                else
+                    []
+               )
         )
+
+
+{-| Os atributos que fazem uma peça deslizar da casa antiga até esta: a classe
+de chegada (anima) ou de "segurar" (fica parada na origem até o evento ser
+revelado), com o deslocamento em variáveis CSS. Cavaleiro e sombra chamam isto
+com os SEUS próprios deslocamentos.
+-}
+slideAttributes : Maybe ( Int, Int ) -> Maybe ( Int, Int ) -> List (Html.Attribute msg)
+slideAttributes arrival holding =
+    case arrival of
+        Just ( dr, dc ) ->
+            [ class "piece--arrived"
+            , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+            ]
+
+        Nothing ->
+            case holding of
+                Just ( dr, dc ) ->
+                    [ class "piece--holding"
+                    , cssVariables [ ( "--dr", dr ), ( "--dc", dc ) ]
+                    ]
+
+                Nothing ->
+                    []
 
 
 arrivedFrom : Mark -> Maybe ( Int, Int )
 arrivedFrom mark =
     case mark of
         Arrived dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+heldFrom : Mark -> Maybe ( Int, Int )
+heldFrom mark =
+    case mark of
+        Holding dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+shadowArrivedFrom : Mark -> Maybe ( Int, Int )
+shadowArrivedFrom mark =
+    case mark of
+        ShadowArrived dr dc ->
+            Just ( dr, dc )
+
+        _ ->
+            Nothing
+
+
+shadowHeldFrom : Mark -> Maybe ( Int, Int )
+shadowHeldFrom mark =
+    case mark of
+        ShadowHolding dr dc ->
             Just ( dr, dc )
 
         _ ->
@@ -324,6 +464,9 @@ pieceClass piece =
         ArcherPiece _ ->
             "cell--archer"
 
+        ShadowPiece ->
+            "cell--shadow"
+
 
 {-| O desenho de cada peça. O cavaleiro é o símbolo ♞; a saída é um portal
 desenhado em CSS; a muralha é um bloco de tijolos com um selo que mostra para
@@ -354,6 +497,9 @@ viewPiece extra piece =
         ArcherPiece direction ->
             [ pieceSpan "piece--archer" [ viewArrow "archer-arrow" direction ] ]
 
+        ShadowPiece ->
+            [ pieceSpan "piece--shadow" [ text "♞" ] ]
+
 
 {-| A seta ➤ aponta para a direita; o CSS gira o símbolo conforme a direção
 (`arrow--up`, `arrow--down`...).
@@ -382,14 +528,20 @@ arrowClass direction =
 {-| Texto para leitores de tela (acessibilidade). Linhas e colunas contam a
 partir de 1, como nas mensagens de `Castle.eventLabel`.
 -}
-cellLabel : Position -> Maybe Piece -> Bool -> String
-cellLabel position piece threatened =
+cellLabel : Position -> Maybe Piece -> Bool -> Bool -> String
+cellLabel position piece threatened shadowHere =
     "Linha "
         ++ String.fromInt (Castle.row position + 1)
         ++ ", coluna "
         ++ String.fromInt (Castle.col position + 1)
         ++ ": "
         ++ (Maybe.map pieceName piece |> Maybe.withDefault "vazia")
+        ++ (if shadowHere then
+                ", com a sombra"
+
+            else
+                ""
+           )
         ++ (if threatened then
                 ", ameaçada"
 
@@ -412,6 +564,9 @@ pieceName piece =
 
         ArcherPiece direction ->
             "arqueiro, direção " ++ String.toLower (Castle.directionLabel direction)
+
+        ShadowPiece ->
+            "sombra"
 
 
 
@@ -546,25 +701,6 @@ lossReason turnEvents =
         |> List.head
 
 
-{-| Um botão por ação que o servidor listou, na ordem em que chegaram.
-`locked` desabilita todos de uma vez (requisição em voo ou partida encerrada);
-`onAction` diz qual mensagem o clique gera.
--}
-actions : { locked : Bool, onAction : Action -> msg } -> List Action -> Html msg
-actions { locked, onAction } legal =
-    div [ class "actions" ] (List.map (viewAction locked onAction) legal)
-
-
-viewAction : Bool -> (Action -> msg) -> Action -> Html msg
-viewAction locked onAction action =
-    button
-        [ class "action-button"
-        , disabled locked
-        , onClick (onAction action)
-        ]
-        [ text (Castle.actionLabel action) ]
-
-
 type PadMode
     = WalkMode
     | PushMode
@@ -620,8 +756,7 @@ pad options =
                 )
     in
     div [ class "pad-area" ]
-        [ span [ class "panel-label" ] [ text "Controles direcionais" ]
-        , div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
+        [ div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
             [ modeButton WalkMode "Andar"
             , modeButton PushMode "Empurrar"
             ]
