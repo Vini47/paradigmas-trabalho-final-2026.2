@@ -753,7 +753,8 @@ viewBoardArea model =
 
 
 {-| Painel da ESQUERDA: a escolha do puzzle e as ações de suporte (dica,
-solução, desfazer, reiniciar). -}
+solução, desfazer, reiniciar).
+-}
 viewPuzzlePanel : Model -> List (Html Msg)
 viewPuzzlePanel model =
     [ span [ class "panel-label" ] [ text "Puzzles" ]
@@ -771,7 +772,8 @@ viewPuzzlePanel model =
            )
 
 
-{-| Painel da DIREITA: avisos, estado do turno e todos os comandos. -}
+{-| Painel da DIREITA: avisos, estado do turno e todos os comandos.
+-}
 viewControlPanel : Model -> List (Html Msg)
 viewControlPanel model =
     viewMessageArea model
@@ -855,7 +857,8 @@ viewGeneratedSeed model =
 
 
 {-| A área de avisos só existe enquanto há um aviso; vazia, não ocupa espaço
-e o painel começa logo no topo. -}
+e o painel começa logo no topo.
+-}
 viewMessageArea : Model -> List (Html Msg)
 viewMessageArea model =
     case ( model.error, model.pending ) of
