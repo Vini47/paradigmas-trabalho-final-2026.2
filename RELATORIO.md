@@ -17,7 +17,7 @@
 - **Repositório:** https://github.com/Vini47/paradigmas-trabalho-final-2026.2
 - **Commit ou tag entregue:** `60aa844`
 - **Ponto de partida:** jogo inventado
-- **Slides da apresentação oral:** não há
+- **Slides da apresentação oral:** `docs/apresentacao-paradigmas.pdf`
 
 ## 2. Resumo
 
