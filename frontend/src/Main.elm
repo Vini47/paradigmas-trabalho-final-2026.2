@@ -713,8 +713,13 @@ view model =
             ]
         , main_ [ class "app-main" ]
             [ div [ class "app-container game" ]
-                [ viewBoardArea model
-                , aside [ class "side-panel" ] (viewPanel model)
+                [ aside
+                    [ class "side-panel puzzle-panel", attribute "aria-label" "Escolha de puzzle" ]
+                    (viewPuzzlePanel model)
+                , viewBoardArea model
+                , aside
+                    [ class "side-panel control-panel", attribute "aria-label" "Comandos" ]
+                    (viewControlPanel model)
                 ]
             ]
         , footer [ class "app-footer" ]
@@ -744,22 +749,40 @@ viewBoardArea model =
 
 
 
--- VIEW: PAINEL LATERAL
+-- VIEW: PAINÉIS LATERAIS
 
 
-viewPanel : Model -> List (Html Msg)
-viewPanel model =
+{-| Painel da ESQUERDA: a escolha do puzzle e as ações de suporte (dica,
+solução, desfazer, reiniciar). -}
+viewPuzzlePanel : Model -> List (Html Msg)
+viewPuzzlePanel model =
     [ span [ class "panel-label" ] [ text "Puzzles" ]
     , viewPuzzles model
     , viewGeneratedSeed model
-    , div [ class "message-area" ] [ viewMessages model ]
     ]
+        ++ (case model.current of
+                Just _ ->
+                    [ controlGroup "Ações de suporte"
+                        [ viewHelp model (model.phase == PlayingPhase && not model.pending) ]
+                    ]
+
+                Nothing ->
+                    []
+           )
+
+
+{-| Painel da DIREITA: avisos, estado do turno e todos os comandos. -}
+viewControlPanel : Model -> List (Html Msg)
+viewControlPanel model =
+    viewMessageArea model
         ++ (case model.current of
                 Just current ->
                     viewGamePanel model current
 
                 Nothing ->
-                    []
+                    [ span [ class "panel-label" ] [ text "Comandos" ]
+                    , p [] [ text "Escolha um puzzle para liberar os comandos." ]
+                    ]
            )
 
 
@@ -831,6 +854,18 @@ viewGeneratedSeed model =
             text ""
 
 
+{-| A área de avisos só existe enquanto há um aviso; vazia, não ocupa espaço
+e o painel começa logo no topo. -}
+viewMessageArea : Model -> List (Html Msg)
+viewMessageArea model =
+    case ( model.error, model.pending ) of
+        ( Nothing, False ) ->
+            []
+
+        _ ->
+            [ div [ class "message-area" ] [ viewMessages model ] ]
+
+
 viewMessages : Model -> Html Msg
 viewMessages model =
     case ( model.error, model.pending ) of
@@ -855,14 +890,29 @@ viewGamePanel model { game } =
     let
         playing =
             model.phase == PlayingPhase && not model.pending
+    in
+    [ View.outcome game model.events
+    , viewEndButtons model
+    , viewStatus model game
+    , viewControls model game playing
+    ]
+        ++ List.filterMap identity
+            [ Maybe.map (View.hint { locked = not playing, onApply = ApplyHint }) model.hint
+            , Maybe.map View.solution model.solution
+            , View.events model.events
+            ]
 
+
+{-| Turno atual e decretos em vigor (e a confirmação da troca de decreto).
+-}
+viewStatus : Model -> Game -> Html Msg
+viewStatus model game =
+    let
         decreeLocked =
             model.pending
                 || (model.phase /= PlayingPhase && model.phase /= ChoosingDecree)
     in
-    [ View.outcome game model.events
-    , viewEndButtons model
-    , View.status
+    View.status
         { locked = decreeLocked
         , legal = game.actions
         , selected = model.decreeChoice
@@ -873,13 +923,6 @@ viewGamePanel model { game } =
         }
         game
         model.events
-    , viewControls model game playing
-    ]
-        ++ List.filterMap identity
-            [ Maybe.map (View.hint { locked = not playing, onApply = ApplyHint }) model.hint
-            , Maybe.map View.solution model.solution
-            , View.events model.events
-            ]
 
 
 {-| A cruz direcional é o comando principal. O empurrão é um modo contextual,
@@ -898,8 +941,6 @@ viewControls model game playing =
                 , onAction = ActionChosen
                 }
             ]
-        , controlGroup "Ações de suporte"
-            [ viewHelp model playing ]
         ]
 
 
