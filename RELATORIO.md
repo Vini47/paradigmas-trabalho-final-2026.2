@@ -329,7 +329,7 @@ Quando o Prolog recusa o pedido (`invalid_state`, `invalid_action`, `illegal_mov
 
 ## 12. Apresentação oral
 
-- **Slides:** não há (a apresentação será feita com demonstração ao vivo e leitura do código)
+- **Slides:** A Preencher
 - **Roteiro:**
 
 | Parte                     | Duração | Quem apresenta                                             |
