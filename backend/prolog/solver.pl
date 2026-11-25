@@ -43,7 +43,7 @@
     COMO TESTAR NO TERMINAL
     -----------------------
         $ swipl backend/prolog/solver.pl
-        ?- state:puzzle(3, S), solve(S, Actions).
+        ?- state:puzzle(2, S), solve(S, Actions).
         $ swipl -g bench -t halt backend/prolog/bench_solver.pl   % medições
 */
 

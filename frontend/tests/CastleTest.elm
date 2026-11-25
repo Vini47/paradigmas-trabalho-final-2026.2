@@ -108,6 +108,20 @@ suite =
                         ( List.head coords, List.drop 6 coords |> List.head, List.reverse coords |> List.head )
                         ( Just ( 0, 0 ), Just ( 1, 0 ), Just ( 5, 5 ) )
             ]
+        , describe "otherDecree"
+            [ test "troca cada decreto pelo outro valor da mesma família" <|
+                \_ ->
+                    [ WallDecree Block, WallDecree Reflect, PushDecree Single, PushDecree Double ]
+                        |> List.map Castle.otherDecree
+                        |> Expect.equal
+                            [ WallDecree Reflect, WallDecree Block, PushDecree Double, PushDecree Single ]
+            , test "duas trocas restauram o decreto original" <|
+                \_ ->
+                    [ WallDecree Block, WallDecree Reflect, PushDecree Single, PushDecree Double ]
+                        |> List.map (Castle.otherDecree >> Castle.otherDecree)
+                        |> Expect.equal
+                            [ WallDecree Block, WallDecree Reflect, PushDecree Single, PushDecree Double ]
+            ]
         , describe "isLegal"
             [ test "verdadeiro para ação em game.actions" <|
                 \_ -> Castle.isLegal game (Step Down) |> Expect.equal True

@@ -28,8 +28,6 @@ import Castle
         , Decree(..)
         , Decrees
         , Direction(..)
-        , PushRange(..)
-        , WallEffect(..)
         )
 
 
@@ -88,10 +86,10 @@ toCommand decrees press =
                     Just (Play Wait)
 
             "1" ->
-                Just (Play (Rewrite (WallDecree (otherEffect decrees.wall))))
+                Just (Play (Rewrite (Castle.otherDecree (WallDecree decrees.wall))))
 
             "2" ->
-                Just (Play (Rewrite (PushDecree (otherRange decrees.push))))
+                Just (Play (Rewrite (Castle.otherDecree (PushDecree decrees.push))))
 
             "z" ->
                 Just UndoTurn
@@ -122,26 +120,3 @@ walkOrPush shift direction =
 
     else
         Step direction
-
-
-{-| Reescrever só vale para um decreto diferente do que está em vigor, então
-a tecla sempre pede "o outro".
--}
-otherEffect : WallEffect -> WallEffect
-otherEffect effect =
-    case effect of
-        Block ->
-            Reflect
-
-        Reflect ->
-            Block
-
-
-otherRange : PushRange -> PushRange
-otherRange range =
-    case range of
-        Single ->
-            Double
-
-        Double ->
-            Single

@@ -24,6 +24,7 @@ module Castle exposing
     , isLegal
     , isThreatened
     , lossReasonLabel
+    , otherDecree
     , pieceAt
     , position
     , row
@@ -372,6 +373,24 @@ lossReasonLabel reason =
 
         Caught ->
             "A sombra alcançou o cavaleiro"
+
+
+{-| O decreto alternativo da mesma família.
+-}
+otherDecree : Decree -> Decree
+otherDecree decree =
+    case decree of
+        WallDecree Block ->
+            WallDecree Reflect
+
+        WallDecree Reflect ->
+            WallDecree Block
+
+        PushDecree Single ->
+            PushDecree Double
+
+        PushDecree Double ->
+            PushDecree Single
 
 
 eventLabel : Event -> String
