@@ -10,7 +10,7 @@ A divisão considerou a dificuldade técnica, as dependências entre as partes e
 
 O jogo é um puzzle de turnos em um tabuleiro 6x6. O jogador controla um cavaleiro que precisa chegar à saída, considerando muralhas móveis, arqueiros, decretos que alteram as regras do castelo e uma sombra (Eco) que espelha seus passos.
 
-Em cada turno, o jogador realiza uma ação disponível: andar, esperar, empurrar um arqueiro ou reescrever um decreto. Depois da ação, as muralhas e a sombra se movimentam e as ameaças são recalculadas. O jogador perde se terminar o turno em uma casa ameaçada ou na mesma casa da sombra, e vence ao alcançar a saída dentro do limite de turnos. Há seis fases feitas à mão e um gerador que sorteia puzzles com solução.
+Em cada turno, o jogador realiza uma ação disponível: andar, esperar, empurrar um arqueiro ou reescrever um decreto. Depois da ação, as muralhas e a sombra se movimentam e as ameaças são recalculadas. O jogador perde se terminar o turno em uma casa ameaçada ou na mesma casa da sombra, e vence ao alcançar a saída dentro do limite de turnos. Há cinco fases feitas à mão e um gerador que sorteia puzzles com solução.
 
 - **Prolog:** representa o estado do jogo, aplica as regras, verifica ameaças e procura soluções.
 - **Elm:** representa o domínio da aplicação, controla os estados da interface e apresenta o tabuleiro e os eventos.
@@ -146,7 +146,7 @@ Em cada turno, o jogador realiza uma ação disponível: andar, esperar, empurra
 - Implementar `count_solutions/3` (`analysis.pl`): contar os planos vencedores de tamanho mínimo até um teto.
 - Implementar `generate/2` (`generator.pl`): sortear tabuleiros a partir de uma semente e aceitar o primeiro que tem solução, não é trivial e tem poucas soluções mínimas; parte dos puzzles ganha uma sombra.
 - Expor a geração como `GET /api/generate`, com decoder e botão de "puzzle aleatório" no Elm.
-- Criar as fases manuais 4 ("O Espelho da Muralha") e 5 ("O Escudo Empurrado"), com arqueiros, e seus testes pela API.
+- Criar as fases manuais extras ("O Espelho da Muralha" e "O Escudo Empurrado"), com arqueiros, e seus testes pela API.
 - Escrever os testes de `generate/2` e `count_solutions/3`.
 
 **Critério de conclusão:** o gerador devolve puzzles jogáveis e reproduzíveis por semente, e `count_solutions/3` casa com o solver nos puzzles de teste.
@@ -159,7 +159,7 @@ Em cada turno, o jogador realiza uma ação disponível: andar, esperar, empurra
 
 - Implementar a sombra no Prolog: o campo `Shadow` no estado, `move_shadow/4` (`tactics.pl`) que espelha o passo do cavaleiro e a derrota por contato (`game_lost(caught)`) no `engine.pl`.
 - Levar a sombra ao Elm: o campo no domínio, o decoder/encoder e o desenho da sombra no tabuleiro.
-- Criar a fase 6 ("A Sombra") e os testes da mecânica nas três camadas.
+- Criar a fase da Sombra e os testes da mecânica nas três camadas.
 - Reorganizar os controles da partida em blocos e corrigir a animação do turno (as peças deixaram de pular ao destino antes de deslizar).
 
 **Critério de conclusão:** a sombra funciona de ponta a ponta, tem fase jogável e testes, e a interface anima o turno sem o salto.
@@ -175,8 +175,8 @@ O grupo tem sete integrantes: cinco cobrem o núcleo (duas pessoas no Prolog, tr
 | Pedro Henrique Braga de Morais | Domínio Elm, decoders/API e a ponte Python/FastAPI           |
 | Vinicius Castelo Ferreira      | Arquitetura Elm, controle da partida e sequência de eventos  |
 | Vinicius Angelo de Brito Vieira                | Interface Elm, animações e CSS                               |
-| Atyrson Souto da Silva         | Geração de puzzles, contagem de soluções e fases 4 e 5       |
-| Vitor Valerio Hoffmann         | Mecânica Sombra/Eco (Prolog e Elm), fase 6 e polimento da UI |
+| Atyrson Souto da Silva         | Geração de puzzles, contagem de soluções e fases extras      |
+| Vitor Valerio Hoffmann         | Mecânica Sombra/Eco (Prolog e Elm), fase 5 e polimento da UI |
 
 A contribuição real de cada pessoa, com os commits, está na seção 10 do `RELATORIO.md`.
 
@@ -304,8 +304,8 @@ O projeto deve ser desenvolvido em camadas. A próxima camada só deve começar 
 | 1 — Essencial                           | Base               | Tabuleiro 6x6, cavaleiro, saída, muralhas móveis, arqueiros de direção fixa, andar, esperar, cálculo de ameaças, vitória/derrota e fluxo básico na interface.                                   |
 | 2 — Essencial para a identidade do jogo | Decretos           | Reescrever o comportamento das muralhas e aplicar a nova regra nos turnos seguintes.                                                                                                            |
 | 3 — Importante, mas pode ser cortada    | Empurrar           | Empurrar arqueiros e eliminá-los quando atingirem muralha ou outro inimigo.                                                                                                                     |
-| 4 — Extra (implementado)                | Eco                | A sombra espelha o passo do cavaleiro (anda na direção oposta) e encostar nela é derrota. Está na fase 6, "A Sombra" (`puzzle/3`), e no motor em `move_shadow/4` (`backend/prolog/tactics.pl`). |
-| 5 — Extra                               | Contagem e geração | `count_solutions/3` e `generate/2`; podem ser substituídos pelos seis puzzles manuais previamente testados.                                                                                     |
+| 4 — Extra (implementado)                | Eco                | A sombra espelha o passo do cavaleiro (anda na direção oposta) e encostar nela é derrota. Está na fase 5, "A Sombra" (`puzzle/3`), e no motor em `move_shadow/4` (`backend/prolog/tactics.pl`). |
+| 5 — Extra                               | Contagem e geração | `count_solutions/3` e `generate/2`; podem ser substituídos pelos cinco puzzles manuais previamente testados.                                                                                    |
 
 **Ordem de corte se o prazo apertar:** Eco → Empurrar → `count_solutions/3` → `generate/2`.
 
@@ -361,7 +361,7 @@ O relatório não deve ficar sob responsabilidade exclusiva de um integrante. Ca
 | Vinicius Castelo Ferreira      | Arquitetura Elm, estados da aplicação, mensagens, fluxo da partida e controle dos eventos. |
 | Vinicius Angelo de Brito Vieira                | Componentes visuais, animações, CSS e instruções de execução.                              |
 | Atyrson Souto da Silva         | `count_solutions/3`, `generate/2`, a rota de geração e as fases 4 e 5.                     |
-| Vitor Valerio Hoffmann         | A mecânica Sombra/Eco (Prolog e Elm), a fase 6 e o polimento da interface.                 |
+| Vitor Valerio Hoffmann         | A mecânica Sombra/Eco (Prolog e Elm), a fase 5 e o polimento da interface.                 |
 
 Cada integrante também deve:
 

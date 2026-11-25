@@ -63,11 +63,6 @@ test(tower_phase_takes_6, true(Length == 6)) :-
     solve(State, Actions),
     length(Actions, Length).
 
-test(mirrored_phase_takes_4, true(Length == 4)) :-
-    puzzle(3, State),
-    solve(State, Actions),
-    length(Actions, Length).
-
 %   O caminho direto teria 10 passos; as muralhas obrigam a gastar 13.
 test(guards_take_13, true(Length == 13)) :-
     guards_state(State),

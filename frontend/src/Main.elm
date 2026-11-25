@@ -177,7 +177,7 @@ type Msg
     | ActionChosen Action
     | PadModeChanged View.PadMode
     | DecreeChosen Decree
-    | DecreeSelectionRequested
+    | DecreeSelectionRequested Decree
     | DecreeSelectionCancelled
     | AnimationTick Time.Posix
     | GotMove (Result Api.Error Api.MoveResult)
@@ -239,6 +239,7 @@ update msg model =
                         | current = Just { origin = Generated generated.seed, initial = generated.game, game = generated.game, history = [] }
                         , phase = phaseForGame generated.game
                         , pending = False
+                        , padMode = View.WalkMode
                     }
                 , Cmd.none
                 )
@@ -270,15 +271,32 @@ update msg model =
                         ( model, Cmd.none )
 
         PadModeChanged mode ->
-            if model.phase == PlayingPhase && not model.pending then
+            if
+                model.phase
+                    == PlayingPhase
+                    && not model.pending
+                    && (mode == View.WalkMode || hasPushAction model)
+            then
                 ( { model | padMode = mode }, Cmd.none )
 
             else
                 ( model, Cmd.none )
 
-        DecreeSelectionRequested ->
-            if model.phase == PlayingPhase && not model.pending then
-                ( { model | phase = ChoosingDecree, decreeChoice = Nothing }, Cmd.none )
+        DecreeSelectionRequested decree ->
+            if
+                (model.phase == PlayingPhase || model.phase == ChoosingDecree)
+                    && not model.pending
+            then
+                case model.current of
+                    Just current ->
+                        if Castle.isLegal current.game (Rewrite decree) then
+                            ( { model | phase = ChoosingDecree, decreeChoice = Just decree }, Cmd.none )
+
+                        else
+                            ( model, Cmd.none )
+
+                    Nothing ->
+                        ( model, Cmd.none )
 
             else
                 ( model, Cmd.none )
@@ -291,19 +309,21 @@ update msg model =
                 ( model, Cmd.none )
 
         DecreeChosen decree ->
-            if model.phase /= ChoosingDecree || model.pending then
+            if
+                model.phase
+                    /= ChoosingDecree
+                    || model.pending
+                    || model.decreeChoice
+                    /= Just decree
+            then
                 ( model, Cmd.none )
 
             else
                 case model.current of
                     Just current ->
-                        let
-                            action =
-                                Rewrite decree
-                        in
-                        if Castle.isLegal current.game action then
+                        if Castle.isLegal current.game (Rewrite decree) then
                             startRequest { model | phase = PlayingPhase, decreeChoice = Just decree }
-                                (Api.move current.game.state action GotMove)
+                                (Api.move current.game.state (Rewrite decree) GotMove)
 
                         else
                             ( model, Cmd.none )
@@ -444,6 +464,7 @@ failed error model =
                 _ ->
                     model.phase
         , error = Just error
+        , decreeChoice = Nothing
     }
 
 
@@ -464,6 +485,23 @@ playingGame model =
             Nothing
 
 
+hasPushAction : Model -> Bool
+hasPushAction model =
+    model.current
+        |> Maybe.map (.game >> .actions >> List.any isPushAction)
+        |> Maybe.withDefault False
+
+
+isPushAction : Action -> Bool
+isPushAction action =
+    case action of
+        Push _ ->
+            True
+
+        _ ->
+            False
+
+
 {-| Escolher um puzzle não chama o servidor: a lista já trouxe a partida
 inicial completa (com as ações legais e as casas ameaçadas).
 -}
@@ -477,6 +515,7 @@ choosePuzzle id model =
                         { model
                             | current = Just { origin = Manual id, initial = entry.game, game = entry.game, history = [] }
                             , phase = phaseForGame entry.game
+                            , padMode = View.WalkMode
                         }
                     , Cmd.none
                     )
@@ -498,6 +537,7 @@ restart model =
                 { model
                     | current = Just { current | game = current.initial, history = [] }
                     , phase = phaseForGame current.initial
+                    , padMode = View.WalkMode
                 }
             , Cmd.none
             )
@@ -531,6 +571,12 @@ receiveMove result model =
 
                     else
                         Animating
+                , padMode =
+                    if List.any isPushAction game.actions then
+                        model.padMode
+
+                    else
+                        View.WalkMode
                 , error = Nothing
               }
             , Cmd.none
@@ -550,6 +596,12 @@ undo model =
                         { model
                             | current = Just { current | game = previous, history = history }
                             , phase = phaseForGame previous
+                            , padMode =
+                                if List.any isPushAction previous.actions then
+                                    model.padMode
+
+                                else
+                                    View.WalkMode
                         }
                     , Cmd.none
                     )
@@ -567,7 +619,12 @@ runKeyboardShortcut press model =
         Just current ->
             case Keys.toCommand current.game.state.decrees press of
                 Just (Play action) ->
-                    update (ActionChosen action) model
+                    case action of
+                        Rewrite decree ->
+                            update (DecreeSelectionRequested decree) model
+
+                        _ ->
+                            update (ActionChosen action) model
 
                 Just AskHint ->
                     update HintRequested model
@@ -656,8 +713,13 @@ view model =
             ]
         , main_ [ class "app-main" ]
             [ div [ class "app-container game" ]
-                [ viewBoardArea model
-                , aside [ class "side-panel" ] (viewPanel model)
+                [ aside
+                    [ class "side-panel puzzle-panel", attribute "aria-label" "Escolha de puzzle" ]
+                    (viewPuzzlePanel model)
+                , viewBoardArea model
+                , aside
+                    [ class "side-panel control-panel", attribute "aria-label" "Comandos" ]
+                    (viewControlPanel model)
                 ]
             ]
         , footer [ class "app-footer" ]
@@ -687,22 +749,42 @@ viewBoardArea model =
 
 
 
--- VIEW: PAINEL LATERAL
+-- VIEW: PAINÉIS LATERAIS
 
 
-viewPanel : Model -> List (Html Msg)
-viewPanel model =
+{-| Painel da ESQUERDA: a escolha do puzzle e as ações de suporte (dica,
+solução, desfazer, reiniciar).
+-}
+viewPuzzlePanel : Model -> List (Html Msg)
+viewPuzzlePanel model =
     [ span [ class "panel-label" ] [ text "Puzzles" ]
     , viewPuzzles model
     , viewGeneratedSeed model
-    , div [ class "message-area" ] [ viewMessages model ]
     ]
+        ++ (case model.current of
+                Just _ ->
+                    [ controlGroup "Ações de suporte"
+                        [ viewHelp model (model.phase == PlayingPhase && not model.pending) ]
+                    ]
+
+                Nothing ->
+                    []
+           )
+
+
+{-| Painel da DIREITA: avisos, estado do turno e todos os comandos.
+-}
+viewControlPanel : Model -> List (Html Msg)
+viewControlPanel model =
+    viewMessageArea model
         ++ (case model.current of
                 Just current ->
                     viewGamePanel model current
 
                 Nothing ->
-                    []
+                    [ span [ class "panel-label" ] [ text "Comandos" ]
+                    , p [] [ text "Escolha um puzzle para liberar os comandos." ]
+                    ]
            )
 
 
@@ -774,6 +856,19 @@ viewGeneratedSeed model =
             text ""
 
 
+{-| A área de avisos só existe enquanto há um aviso; vazia, não ocupa espaço
+e o painel começa logo no topo.
+-}
+viewMessageArea : Model -> List (Html Msg)
+viewMessageArea model =
+    case ( model.error, model.pending ) of
+        ( Nothing, False ) ->
+            []
+
+        _ ->
+            [ div [ class "message-area" ] [ viewMessages model ] ]
+
+
 viewMessages : Model -> Html Msg
 viewMessages model =
     case ( model.error, model.pending ) of
@@ -800,7 +895,8 @@ viewGamePanel model { game } =
             model.phase == PlayingPhase && not model.pending
     in
     [ View.outcome game model.events
-    , View.status game model.events
+    , viewEndButtons model
+    , viewStatus model game
     , viewControls model game playing
     ]
         ++ List.filterMap identity
@@ -810,30 +906,44 @@ viewGamePanel model { game } =
             ]
 
 
-{-| Os comandos da partida em três blocos rotulados, um sob o outro e com a
-largura do painel (alinhados com o tabuleiro ao lado):
+{-| Turno atual e decretos em vigor (e a confirmação da troca de decreto).
+-}
+viewStatus : Model -> Game -> Html Msg
+viewStatus model game =
+    let
+        decreeLocked =
+            model.pending
+                || (model.phase /= PlayingPhase && model.phase /= ChoosingDecree)
+    in
+    View.status
+        { locked = decreeLocked
+        , legal = game.actions
+        , selected = model.decreeChoice
+        , hinted = Maybe.map .action model.hint
+        , onSelect = DecreeSelectionRequested
+        , onConfirm = DecreeChosen
+        , onCancel = DecreeSelectionCancelled
+        }
+        game
+        model.events
 
-  - Movimento: a cruz direcional, que anda, empurra e espera.
-  - Ações especiais: reescrever um decreto.
-  - Ajuda: dica, solução, desfazer e reiniciar.
 
+{-| A cruz direcional é o comando principal. O empurrão é um modo contextual,
+e a espera é uma ação própria ao lado do controle.
 -}
 viewControls : Model -> Game -> Bool -> Html Msg
 viewControls model game playing =
     div [ class "controls" ]
-        [ controlGroup "Movimento"
+        [ controlGroup "Console"
             [ View.pad
                 { mode = model.padMode
                 , locked = not playing
                 , legal = game.actions
+                , hinted = Maybe.map .action model.hint
                 , onMode = PadModeChanged
                 , onAction = ActionChosen
                 }
             ]
-        , controlGroup "Ações especiais"
-            [ viewDecreeControls model game ]
-        , controlGroup "Ajuda"
-            [ viewHelp model playing ]
         ]
 
 
@@ -843,50 +953,6 @@ controlGroup : String -> List (Html Msg) -> Html Msg
 controlGroup title children =
     div [ class "control-group" ]
         (span [ class "panel-label" ] [ text title ] :: children)
-
-
-viewDecreeControls : Model -> Game -> Html Msg
-viewDecreeControls model game =
-    let
-        rewriteAvailable =
-            List.any
-                (\action ->
-                    case action of
-                        Rewrite _ ->
-                            True
-
-                        _ ->
-                            False
-                )
-                game.actions
-
-        choices =
-            [ WallDecree Block, WallDecree Reflect, PushDecree Single, PushDecree Double ]
-                |> List.filter (\decree -> Castle.isLegal game (Rewrite decree))
-    in
-    div [ class "decree-controls" ]
-        (if model.phase == ChoosingDecree then
-            List.map
-                (\decree ->
-                    button
-                        [ class "action-button"
-                        , disabled model.pending
-                        , onClick (DecreeChosen decree)
-                        ]
-                        [ text (Castle.decreeLabel decree) ]
-                )
-                choices
-                ++ [ button [ class "action-button", onClick DecreeSelectionCancelled ] [ text "Cancelar" ] ]
-
-         else
-            [ button
-                [ class "action-button"
-                , disabled (model.pending || not rewriteAvailable || model.phase /= PlayingPhase)
-                , onClick DecreeSelectionRequested
-                ]
-                [ text "Escolher decreto" ]
-            ]
-        )
 
 
 {-| Dica e solução só valem com a partida em andamento. Reiniciar continua
@@ -906,26 +972,82 @@ viewHelp model playing =
             , disabled (model.pending || not playing)
             , onClick HintRequested
             ]
-            [ text "Dica (H)" ]
+            [ text "💡 Dica (H)" ]
         , button
             [ class "action-button action-button--solve"
             , disabled (model.pending || not playing)
             , onClick SolveRequested
             ]
-            [ text "Solução" ]
+            [ text "🧭 Solução" ]
         , button
             [ class "action-button"
             , disabled (model.pending || model.phase == Animating || not hasHistory)
             , onClick UndoRequested
             ]
-            [ text "Desfazer (Z)" ]
+            [ text "↶ Desfazer (Z)" ]
         , button
             [ class "action-button action-button--reset"
             , disabled (model.pending || model.phase == Animating)
             , onClick Restart
             ]
-            [ text "Reiniciar (R)" ]
+            [ text "↻ Reiniciar (R)" ]
         ]
+
+
+viewEndButtons : Model -> Html Msg
+viewEndButtons model =
+    case model.current of
+        Just current ->
+            case current.game.state.status of
+                Won ->
+                    button
+                        [ class "action-button action-button--next"
+                        , disabled (model.pending || model.phase == Animating)
+                        , onClick (nextPuzzleAction model current)
+                        ]
+                        [ text "▶ Próximo puzzle" ]
+
+                Lost ->
+                    if List.isEmpty current.history then
+                        text ""
+
+                    else
+                        button
+                            [ class "action-button action-button--undo"
+                            , disabled (model.pending || model.phase == Animating)
+                            , onClick UndoRequested
+                            ]
+                            [ text "↶ Desfazer último turno" ]
+
+                Playing ->
+                    text ""
+
+        Nothing ->
+            text ""
+
+
+nextPuzzleAction : Model -> Current -> Msg
+nextPuzzleAction model current =
+    case current.origin of
+        Generated _ ->
+            GenerateRequested
+
+        Manual id ->
+            case model.puzzles of
+                Loaded entries ->
+                    let
+                        next =
+                            entries
+                                |> List.filter (\entry -> entry.id > id)
+                                |> List.head
+                                |> Maybe.map .id
+                                |> Maybe.withDefault
+                                    (entries |> List.head |> Maybe.map .id |> Maybe.withDefault id)
+                    in
+                    PuzzleChosen next
+
+                _ ->
+                    Restart
 
 
 subscriptions : Model -> Sub Msg

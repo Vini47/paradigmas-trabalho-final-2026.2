@@ -172,11 +172,11 @@ test(puzzles_listed_by_id) :-
     findall(Id, member(_{id: Id, name: _, game: _}, Puzzles), Ids),
     findall(Id, puzzle(Id, _, _), Expected),
     Ids == Expected,
-    Ids == [1, 2, 3, 4, 5, 6],
+    Ids == [1, 2, 3, 4, 5],
     plain(Puzzles).
 
 test(puzzles_have_names,
-     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
+     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre',
                'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     api_puzzles(Puzzles),
     findall(Name, (member(Puzzle, Puzzles), get_dict(name, Puzzle, Name)), Names).
@@ -272,7 +272,7 @@ test(solution_replayed_through_api_move_wins) :-
     get_dict(status, Final, won).
 
 test(api_solve_2_agrees_with_api_solve_3) :-
-    puzzle(3, State),
+    puzzle(2, State),
     state_json(State, StateJson),
     api_solve(StateJson, Result2),
     api_solve(StateJson, 10, Result3),

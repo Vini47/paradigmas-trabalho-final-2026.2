@@ -67,7 +67,7 @@ def test_waiting_until_the_limit_loses_the_game():
     assert body["game"]["actions"] == []
 
 
-@pytest.mark.parametrize("puzzle_id", [1, 2, 3, 4, 5, 6])
+@pytest.mark.parametrize("puzzle_id", [1, 2, 3, 4, 5])
 def test_every_offered_action_is_accepted(puzzle_id):
     # A tela desenha um botão para cada ação de `game.actions`. Nenhum desses
     # botões pode levar a um 422.
@@ -95,10 +95,10 @@ def play_solution(puzzle_id: int) -> tuple[dict, list[dict]]:
     return state, events
 
 
-def test_puzzle_4_is_won_by_rewriting_a_decree():
+def test_puzzle_3_is_won_by_rewriting_a_decree():
     # Espelho da Muralha: com as muralhas refletindo, as flechas desviadas
     # eliminam dois arqueiros e o caminho até a saída fica livre.
-    state, events = play_solution(4)
+    state, events = play_solution(3)
     assert state["status"] == "won"
     assert {"type": "decree_rewritten", "decree": {"type": "wall", "effect": "reflect"}} in events
     removed = [e["at"] for e in events if e["type"] == "archer_removed"]
@@ -106,10 +106,10 @@ def test_puzzle_4_is_won_by_rewriting_a_decree():
     assert state["decrees"]["wall"] == "reflect"
 
 
-def test_puzzle_5_is_won_by_pushing_an_archer():
+def test_puzzle_4_is_won_by_pushing_an_archer():
     # Escudo Empurrado: o arqueiro do caminho é empurrado uma casa para
     # baixo e o cavaleiro passa por onde ele estava.
-    state, events = play_solution(5)
+    state, events = play_solution(4)
     assert state["status"] == "won"
     pushes = [e for e in events if e["type"] == "archer_pushed"]
     assert pushes == [
@@ -117,11 +117,11 @@ def test_puzzle_5_is_won_by_pushing_an_archer():
     ]
 
 
-def test_puzzle_6_is_won_by_dodging_the_shadow():
+def test_puzzle_5_is_won_by_dodging_the_shadow():
     # A Sombra: a sombra espelha cada passo. A solução dá a volta e, nos
     # últimos passos, a prende na borda esquerda (o espelho sairia do
     # tabuleiro), então o cavaleiro fecha o caminho sem encostar nela.
-    state, events = play_solution(6)
+    state, events = play_solution(5)
     assert state["status"] == "won"
     # A sombra aparece na tela e andou durante a partida.
     assert state["shadow"] is not None

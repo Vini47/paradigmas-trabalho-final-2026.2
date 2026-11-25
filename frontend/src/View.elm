@@ -37,11 +37,12 @@ import Castle
         , LossReason
         , Piece(..)
         , Position
+        , PushRange(..)
         , Status(..)
         , WallEffect(..)
         )
-import Html exposing (Html, button, div, li, ol, p, progress, span, text, ul)
-import Html.Attributes as Attr exposing (attribute, class, classList, disabled, value)
+import Html exposing (Html, button, div, li, ol, p, span, text, ul)
+import Html.Attributes exposing (attribute, class, classList, disabled)
 import Html.Events exposing (onClick)
 import Html.Keyed as Keyed
 
@@ -576,8 +577,19 @@ pieceName piece =
 {-| Turno atual, uma barra com os turnos já usados e os decretos em vigor.
 O decreto reescrito no último turno pisca uma vez.
 -}
-status : Game -> List Event -> Html msg
-status game turnEvents =
+status :
+    { locked : Bool
+    , legal : List Action
+    , selected : Maybe Decree
+    , hinted : Maybe Action
+    , onSelect : Decree -> msg
+    , onConfirm : Decree -> msg
+    , onCancel : msg
+    }
+    -> Game
+    -> List Event
+    -> Html msg
+status options game turnEvents =
     let
         rewritten =
             List.filterMap
@@ -601,24 +613,35 @@ status game turnEvents =
         [ span [ class "turn-status-title" ]
             [ text ("Turno " ++ String.fromInt game.state.turn ++ " de " ++ String.fromInt game.state.limit) ]
         , turnPips game
-        , progress
-            [ class "turn-progress"
-            , value (String.fromInt game.state.turn)
-            , Attr.max (String.fromInt game.state.limit)
-            , attribute "aria-label" "Turnos usados"
-            ]
-            []
         , span [] [ text ("Turnos restantes: " ++ String.fromInt (Castle.turnsLeft game.state)) ]
-        , span [ class "panel-label" ] [ text "Decretos em vigor" ]
-        , Keyed.node "div"
-            [ class "decrees" ]
-            [ ( "wall-" ++ String.fromInt game.state.turn
-              , viewDecree "Muralhas" (List.member wallDecree rewritten) wallDecree
-              )
-            , ( "push-" ++ String.fromInt game.state.turn
-              , viewDecree "Empurrão" (List.member pushDecree rewritten) pushDecree
-              )
+        , span [ class "panel-label" ] [ text "Runas de decreto · trocar custa 1 turno" ]
+        , div [ class "decrees" ]
+            [ viewDecree options "Muralhas" (List.member wallDecree rewritten) wallDecree
+            , viewDecree options "Empurrão" (List.member pushDecree rewritten) pushDecree
             ]
+        , case options.selected of
+            Just decree ->
+                div [ class "decree-confirmation", attribute "role" "group" ]
+                    [ span [ class "decree-confirmation-text" ]
+                        [ text ("Trocar para “" ++ Castle.decreeLabel decree ++ "”? Isso consome seu turno.") ]
+                    , div [ class "decree-confirmation-actions" ]
+                        [ button
+                            [ class "action-button action-button--confirm"
+                            , disabled options.locked
+                            , onClick (options.onConfirm decree)
+                            ]
+                            [ text "Confirmar troca" ]
+                        , button
+                            [ class "action-button action-button--cancel"
+                            , disabled options.locked
+                            , onClick options.onCancel
+                            ]
+                            [ text "Cancelar" ]
+                        ]
+                    ]
+
+            Nothing ->
+                text ""
         ]
 
 
@@ -653,12 +676,80 @@ turnPips game =
         )
 
 
-viewDecree : String -> Bool -> Decree -> Html msg
-viewDecree title changed decree =
-    div [ class "decree", classList [ ( "decree--changed", changed ) ] ]
-        [ span [ class "decree-title" ] [ text title ]
-        , span [ class "decree-value" ] [ text (Castle.decreeLabel decree) ]
+viewDecree :
+    { options
+        | locked : Bool
+        , legal : List Action
+        , selected : Maybe Decree
+        , hinted : Maybe Action
+        , onSelect : Decree -> msg
+    }
+    -> String
+    -> Bool
+    -> Decree
+    -> Html msg
+viewDecree options title changed decree =
+    let
+        next =
+            Castle.otherDecree decree
+
+        rewrite =
+            Rewrite next
+
+        isLegal =
+            List.member rewrite options.legal
+
+        chosen =
+            options.selected == Just next
+    in
+    button
+        [ class "decree"
+        , classList
+            [ ( "decree--changed", changed )
+            , ( "decree--selected", chosen )
+            , ( "decree--hinted", options.hinted == Just rewrite )
+            ]
+        , disabled (options.locked || not isLegal)
+        , onClick (options.onSelect next)
+        , attribute "aria-label"
+            ("Decreto de "
+                ++ title
+                ++ ": "
+                ++ Castle.decreeLabel decree
+                ++ ". "
+                ++ (if chosen then
+                        "Troca selecionada."
+
+                    else
+                        "Ativar "
+                            ++ Castle.decreeLabel next
+                            ++ "."
+                   )
+            )
         ]
+        [ span [ class "decree-icon", attribute "aria-hidden" "true" ] [ text (decreeIcon decree) ]
+        , span [ class "decree-copy" ]
+            [ span [ class "decree-title" ] [ text title ]
+            , span [ class "decree-value" ] [ text (Castle.decreeLabel decree) ]
+            ]
+        , span [ class "decree-change", attribute "aria-hidden" "true" ] [ text "↻" ]
+        ]
+
+
+decreeIcon : Decree -> String
+decreeIcon decree =
+    case decree of
+        WallDecree Block ->
+            "🧱"
+
+        WallDecree Reflect ->
+            "🪞"
+
+        PushDecree Single ->
+            "👊"
+
+        PushDecree Double ->
+            "👊👊"
 
 
 {-| Banner de vitória ou derrota. O estado só diz `Lost`; o motivo vem do
@@ -710,30 +801,23 @@ pad :
     { mode : PadMode
     , locked : Bool
     , legal : List Action
+    , hinted : Maybe Action
     , onMode : PadMode -> msg
     , onAction : Action -> msg
     }
     -> Html msg
 pad options =
     let
-        modeButton mode label =
-            button
-                [ class "pad-key"
-                , classList [ ( "pad-mode--active", options.mode == mode ) ]
-                , disabled options.locked
-                , onClick (options.onMode mode)
-                ]
-                [ text label ]
-
-        padAction extraClass action label ariaLabel =
+        padAction extraClass action symbol ariaLabel =
             button
                 [ class "pad-key"
                 , class extraClass
+                , classList [ ( "pad-key--hinted", options.hinted == Just action ) ]
                 , disabled (options.locked || not (List.member action options.legal))
                 , onClick (options.onAction action)
                 , attribute "aria-label" ariaLabel
                 ]
-                [ text label ]
+                [ text symbol ]
 
         directional direction symbol label =
             padAction ""
@@ -754,37 +838,92 @@ pad options =
                                 " (empurrar)"
                        )
                 )
+
+        pushAvailable =
+            List.any isPush options.legal
+
+        nextMode =
+            case options.mode of
+                WalkMode ->
+                    PushMode
+
+                PushMode ->
+                    WalkMode
+
+        modeHinted =
+            case options.hinted of
+                Just (Push _) ->
+                    options.mode == WalkMode
+
+                Just (Step _) ->
+                    options.mode == PushMode
+
+                _ ->
+                    False
     in
-    div [ class "pad-area" ]
-        [ div [ class "pad-mode", attribute "role" "group", attribute "aria-label" "Modo de movimento" ]
-            [ modeButton WalkMode "Andar"
-            , modeButton PushMode "Empurrar"
-            ]
-        , div [ class "pad" ]
+    div [ class "pad-area", attribute "aria-label" "Console de comandos" ]
+        [ div [ class "pad", attribute "role" "group", attribute "aria-label" "Movimentar o cavaleiro" ]
             [ span [] []
             , directional Up "↑" "Cima"
             , span [] []
             , directional Left "←" "Esquerda"
-            , padAction "pad-key--wait" Wait "Esperar" "Esperar um turno"
+            , span [ class "pad-center", attribute "aria-hidden" "true" ] [ text "♞" ]
             , directional Right "→" "Direita"
             , span [] []
             , directional Down "↓" "Baixo"
             , span [] []
             ]
+        , div [ class "pad-actions" ]
+            [ button
+                [ class "pad-key pad-key--push"
+                , classList
+                    [ ( "pad-mode--active", options.mode == PushMode )
+                    , ( "pad-key--hinted", modeHinted )
+                    ]
+                , disabled (options.locked || not pushAvailable)
+                , onClick (options.onMode nextMode)
+                , attribute "aria-pressed"
+                    (if options.mode == PushMode then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                ]
+                [ text
+                    (if options.mode == PushMode then
+                        "✊ Empurrar ativo"
+
+                     else
+                        "✊ Empurrar"
+                    )
+                ]
+            , padAction "pad-key--wait" Wait "⏳ Esperar" "Esperar um turno"
+            ]
         ]
+
+
+isPush : Action -> Bool
+isPush action =
+    case action of
+        Push _ ->
+            True
+
+        _ ->
+            False
 
 
 hint : { locked : Bool, onApply : Action -> msg } -> Api.Hint -> Html msg
 hint options given =
     div [ class "note" ]
-        [ span [ class "panel-label" ] [ text "Dica" ]
+        [ span [ class "panel-label" ] [ text "💡 Dica" ]
         , p [] [ text (Castle.actionLabel given.action ++ ". " ++ given.reason) ]
         , button
             [ class "action-button action-button--hint"
             , disabled options.locked
             , onClick (options.onApply given.action)
             ]
-            [ text "Aplicar dica" ]
+            [ text "✨ Aplicar dica" ]
         ]
 
 
@@ -792,7 +931,7 @@ solution : List Action -> Html msg
 solution plan =
     div [ class "note" ]
         [ span [ class "panel-label" ]
-            [ text ("Solução (" ++ String.fromInt (List.length plan) ++ " jogadas)") ]
+            [ text ("🧭 Solução · " ++ String.fromInt (List.length plan) ++ " jogadas") ]
         , ol [ class "solution-list" ]
             (List.map (\action -> li [] [ text (Castle.actionLabel action) ]) plan)
         ]
@@ -809,8 +948,53 @@ events turnEvents =
     else
         Just
             (div [ class "note" ]
-                [ span [ class "panel-label" ] [ text "Último turno" ]
+                [ span [ class "panel-label" ] [ text "📜 Último turno" ]
                 , ul [ class "event-log" ]
-                    (List.map (\event -> li [] [ text (Castle.eventLabel event) ]) turnEvents)
+                    (List.map
+                        (\event ->
+                            li [ class "event-item" ]
+                                [ span [ class "event-icon", attribute "aria-hidden" "true" ] [ text (eventIcon event) ]
+                                , span [] [ text (Castle.eventLabel event) ]
+                                ]
+                        )
+                        turnEvents
+                    )
                 ]
             )
+
+
+eventIcon : Event -> String
+eventIcon event =
+    case event of
+        KnightMoved _ _ ->
+            "♞"
+
+        KnightWaited ->
+            "⏳"
+
+        WallMoved _ _ ->
+            "🧱"
+
+        WallBounced _ _ ->
+            "↩"
+
+        ArcherPushed _ _ ->
+            "💥"
+
+        ArrowFired _ _ ->
+            "➶"
+
+        ArcherRemoved _ ->
+            "🏹"
+
+        ShadowMoved _ _ ->
+            "👻"
+
+        DecreeRewritten _ ->
+            "📜"
+
+        GameWon ->
+            "🏆"
+
+        GameLost _ ->
+            "💥"

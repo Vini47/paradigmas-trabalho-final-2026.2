@@ -27,6 +27,7 @@
   --c-gold-2: #e2b232;
   --c-gold-3: #a77a12;
   --c-danger: #ff5a52;
+  --c-shadow: #6d4da3;
 
   --c-page-1: #fff6dc;
   --c-page-2: #e6d5a8;
@@ -42,6 +43,7 @@
   --c-font: Georgia, "Times New Roman", serif;
 }
 
+:root:has(.theme-controller[value="dark"]:checked),
 [data-theme="dark"] {
   --c-page-1: #2c2540;
   --c-page-2: #171420;
@@ -53,13 +55,21 @@
   --c-btn-2: #342e4a;
   --c-btn-3: #231e33;
   --c-btn-text: #efe8d8;
+  --c-ink: #100d18;
+  --c-shadow: #a38bd1;
 }
 
 
 /* ---------- 2. Página e título ---------- */
 
+html {
+  min-height: 100%;
+  background: var(--c-page-2);
+}
+
 body {
-  background: radial-gradient(ellipse at 50% 0, var(--c-page-1), var(--c-page-2) 65%) fixed;
+  min-height: 100dvh;
+  background: radial-gradient(ellipse at 50% 0, var(--c-page-1), var(--c-page-2) 75%) fixed;
   color: var(--c-text);
   font-family: var(--c-font);
 }
@@ -129,6 +139,18 @@ button.pad-key {
   transition: transform 0.08s, filter 0.12s;
 }
 
+button.decree {
+  font-family: var(--c-font);
+  color: var(--c-text);
+  cursor: pointer;
+  transition: transform 0.08s, filter 0.12s;
+}
+
+button.decree:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
 button.action-button:hover:not(:disabled),
 button.puzzle-option:hover:not(:disabled),
 button.pad-key:hover:not(:disabled) {
@@ -156,8 +178,32 @@ button.pad-key:focus-visible {
   outline-offset: 3px;
 }
 
+button.decree:focus-visible {
+  outline: 3px solid var(--c-gold-2);
+  outline-offset: 3px;
+}
+
+.decree--selected {
+  border-color: var(--c-gold-2);
+  box-shadow: 0 4px 0 var(--c-ink), inset 0 0 0 2px var(--c-gold-2);
+}
+
+.decree--hinted {
+  outline: 3px solid var(--c-gold-1);
+  outline-offset: 2px;
+}
+
 .actions--help {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.decree-confirmation-actions .action-button {
+  min-height: 2.5rem;
+  font-size: 0.85rem;
+}
+
+.event-log {
+  gap: 0.35rem;
 }
 
 /* Dourado para o que é destaque: fase escolhida, dica e solução. */
@@ -271,6 +317,7 @@ button.action-button--solve {
    tabuleiro quando as muralhas refletem. */
 
 :is(.board, .legend-swatch) .piece--knight,
+:is(.board, .legend-swatch) .piece--shadow,
 :is(.board, .legend-swatch) .piece--exit,
 :is(.board, .legend-swatch) .piece--wall,
 :is(.board, .legend-swatch) .piece--archer {
@@ -301,6 +348,13 @@ button.action-button--solve {
 
 :is(.board, .legend-swatch) .piece--knight {
   background-image: url("/sprites/knight.svg");
+}
+
+:is(.board, .legend-swatch) .piece--shadow {
+  background: var(--c-shadow);
+  mask: url("/sprites/knight.svg") center / contain no-repeat;
+  -webkit-mask: url("/sprites/knight.svg") center / contain no-repeat;
+  filter: drop-shadow(0 2px 0 rgb(0 0 0 / 0.45));
 }
 
 :is(.board, .legend-swatch) .piece--exit {
@@ -380,11 +434,11 @@ button.action-button--solve {
 /* ---------- 9. Cruz direcional (View.pad) ---------- */
 
 .pad-area {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.8fr);
   align-items: center;
   gap: 0.75rem;
-  padding: 1rem;
+  padding: 0.75rem;
   background: var(--c-panel);
   border: 2px solid var(--c-ink);
   border-radius: 12px;
@@ -393,16 +447,16 @@ button.action-button--solve {
 
 .pad {
   display: grid;
-  grid-template-columns: repeat(3, 3.4rem);
-  grid-auto-rows: 3.4rem;
-  gap: 6px;
+  grid-template-columns: repeat(3, minmax(2.5rem, 3.2rem));
+  grid-auto-rows: clamp(2.5rem, 4vw, 3.2rem);
+  justify-content: center;
+  gap: 0.35rem;
 }
 
-.pad-mode {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-  width: 100%;
+.pad-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .pad-mode--active {
@@ -421,14 +475,34 @@ button.action-button--solve {
   background: linear-gradient(#b6773a, #7a4a22 55%, #4f2e12);
 }
 
-.pad-push {
+.pad-center {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
-  width: 100%;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--c-gold-2);
+  background: color-mix(in oklch, var(--c-gold-2) 18%, transparent);
 }
 
 button.pad-key--push {
-  min-height: 2.25rem;
+  min-height: 3.25rem;
   font-size: 0.85rem;
+}
+
+button.pad-key.pad-mode--active {
+  color: #2a1a00;
+  background: linear-gradient(var(--c-gold-1), var(--c-gold-2) 55%, var(--c-gold-3));
+}
+
+@media (width < 24rem) {
+  .pad-area {
+    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 0.75fr);
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+
+  .pad {
+    grid-template-columns: repeat(3, minmax(2rem, 2.6rem));
+    grid-auto-rows: 2.6rem;
+    gap: 0.2rem;
+  }
 }

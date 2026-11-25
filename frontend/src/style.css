@@ -230,8 +230,10 @@
   --font-pieces: ui-sans-serif, system-ui, sans-serif;
 
   /* --- Layout --- */
-  --panel-width: 22rem;  /* painel lateral (telas largas) */
-  --game-gap: 1.5rem;    /* espaço entre tabuleiro e painel */
+  --panel-width: 24rem;  /* painel único à direita (telas médias, 2 colunas) */
+  --left-width: 15rem;   /* puzzles, à esquerda (telas largas, 3 colunas) */
+  --right-width: 21rem;  /* comandos, à direita (telas largas, 3 colunas) */
+  --game-gap: 1.5rem;    /* espaço entre as colunas */
 
   /* --- Tabuleiro --- */
   /* O menor entre: a largura da tela menos o padding lateral do `.app-main`
@@ -366,6 +368,13 @@
     @media (width >= 64rem) {
       max-width: calc(var(--board-size) + var(--game-gap) + var(--panel-width));
     }
+
+    /* 3 colunas: puzzles | tabuleiro | comandos. */
+    @media (width >= 75rem) {
+      max-width: calc(
+        var(--left-width) + var(--board-size) + var(--right-width) + 2 * var(--game-gap)
+      );
+    }
   }
 
   /* A barra de vidro ocupa a tela toda, mas o seu conteúdo fica dentro de
@@ -414,18 +423,48 @@
   }
 
   /* ---------- Layout do jogo ----------
-     Em telas estreitas: tabuleiro em cima, painel embaixo.
-     Em telas largas: lado a lado, com as colunas do tamanho exato do
-     tabuleiro e do painel (as mesmas variáveis do `.app-container`). */
+     Três peças: `puzzles` (escolha da fase), `board` (o jogo) e `controls`
+     (comandos). Cada uma ocupa uma área nomeada do grid.
+     - Telas estreitas: puzzles, tabuleiro e comandos, um embaixo do outro.
+     - Telas médias (>= 64rem): tabuleiro à esquerda; puzzles e comandos
+       empilhados à direita.
+     - Telas largas (>= 75rem): puzzles | tabuleiro | comandos. */
 
   .game {
     display: grid;
     gap: var(--game-gap);
+    grid-template-areas:
+      "puzzles"
+      "board"
+      "controls";
 
     @media (width >= 64rem) {
       grid-template-columns: var(--board-size) var(--panel-width);
+      grid-template-areas:
+        "board puzzles"
+        "board controls";
+      grid-template-rows: auto 1fr;
       align-items: start;
     }
+
+    @media (width >= 75rem) {
+      grid-template-columns: var(--left-width) var(--board-size) var(--right-width);
+      grid-template-areas: "puzzles board controls";
+      grid-template-rows: auto;
+    }
+  }
+
+  .puzzle-panel {
+    grid-area: puzzles;
+  }
+
+  .board-area,
+  .board-placeholder {
+    grid-area: board;
+  }
+
+  .control-panel {
+    grid-area: controls;
   }
 
   .side-panel {
@@ -442,7 +481,7 @@
 
   /* Área de mensagens com altura fixa, para o layout não "pular". */
   .message-area {
-    @apply flex min-h-14 items-center;
+    @apply flex items-center;
   }
 
   /* Comandos da partida em três blocos (Movimento, Ações especiais, Ajuda),
@@ -454,6 +493,11 @@
 
   .control-group {
     @apply flex flex-col gap-2;
+  }
+
+  .control-group + .control-group {
+    padding-top: 1rem;
+    border-top: 1px solid var(--glass-border);
   }
 
   /* ---------- Lista de puzzles ---------- */
@@ -504,6 +548,10 @@
   .note {
     @apply flex flex-col gap-1 rounded-box p-3 text-sm;
     background: color-mix(in oklch, var(--color-secondary) 12%, transparent);
+  }
+
+  .note .panel-label {
+    @apply font-semibold;
   }
 
   .solution-list,
@@ -867,18 +915,20 @@
 
   /* ---------- Turnos e decretos ---------- */
 
-  .turn-progress {
-    @apply progress progress-primary w-full;
-  }
-
   .decrees {
     @apply grid grid-cols-2 gap-2;
   }
 
   .decree {
-    @apply flex flex-col gap-0.5 rounded-box p-2;
+    @apply flex items-center gap-2 rounded-box p-2 text-left;
+    min-width: 0;
     border: 1px solid var(--glass-border);
     background: color-mix(in oklch, var(--color-base-content) 5%, transparent);
+  }
+
+  .decree:disabled {
+    cursor: not-allowed;
+    opacity: 0.62;
   }
 
   .decree-title {
@@ -897,7 +947,44 @@
   }
 
   .decree-value {
-    @apply text-sm font-medium;
+    @apply text-xs font-medium leading-tight;
+  }
+
+  .decree-icon {
+    @apply grid size-9 shrink-0 place-items-center rounded-full text-lg;
+    background: color-mix(in oklch, var(--color-accent) 24%, transparent);
+  }
+
+  .decree-copy {
+    @apply flex min-w-0 flex-1 flex-col gap-0.5;
+  }
+
+  .decree-change {
+    @apply shrink-0 text-lg opacity-60;
+  }
+
+  .decree--selected {
+    border-color: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-accent);
+  }
+
+  .decree--hinted {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+
+  .decree-confirmation {
+    @apply flex flex-col gap-2 rounded-box p-3 text-sm;
+    border: 1px solid color-mix(in oklch, var(--color-accent) 55%, transparent);
+    background: color-mix(in oklch, var(--color-accent) 12%, transparent);
+  }
+
+  .decree-confirmation-actions {
+    @apply grid grid-cols-2 gap-2;
+  }
+
+  .decree-confirmation-text {
+    @apply font-medium;
   }
 
   /* ---------- Ações ---------- */
@@ -907,7 +994,7 @@
   }
 
   .actions--help {
-    @apply grid-cols-3;
+    @apply grid-cols-2;
   }
 
   /* O `btn` do daisyUI tem altura fixa; `h-auto` deixa o botão crescer
@@ -916,14 +1003,13 @@
   .action-button--hint    { @apply btn-secondary; }
   .action-button--solve   { @apply btn-accent; }
   .action-button--reset   { @apply btn-ghost; }
-
-  .decree-controls {
-    @apply grid grid-cols-2 gap-2;
-  }
+  .action-button--next    { @apply btn-primary col-span-2; }
+  .action-button--undo    { @apply btn-warning col-span-2; }
+  .action-button--confirm { @apply btn-accent; }
+  .action-button--cancel  { @apply btn-ghost; }
 
   /* ---------- Pips de turno e cruz direcional (View.turnPips, View.pad) ----------
-     Só o layout: um pip por turno, aceso quando já foi usado, e a cruz 3x3
-     com Andar/Empurrar em cima. O style-castelo.css troca a aparência. */
+     Só o layout: um pip por turno e uma cruz 3x3 para as direções. */
 
   .pips {
     @apply flex flex-wrap gap-1;
@@ -938,20 +1024,65 @@
   }
 
   .pad-area {
-    @apply flex flex-col items-center gap-2;
+    @apply grid items-center gap-3 rounded-box p-3;
+    grid-template-columns: minmax(0, 1fr) minmax(7rem, 0.8fr);
+    background: color-mix(in oklch, var(--color-base-content) 4%, transparent);
   }
 
-  .pad-mode {
-    @apply grid w-full grid-cols-2 gap-2;
+  .pad-actions {
+    @apply flex flex-col gap-2;
   }
 
   .pad {
-    @apply grid grid-cols-[repeat(3,3rem)] auto-rows-[3rem] gap-1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(2.5rem, 3.2rem));
+    grid-auto-rows: clamp(2.5rem, 4vw, 3.2rem);
+    justify-content: center;
+    gap: 0.35rem;
   }
 
   .pad-key          { @apply btn h-auto min-h-0 p-0; }
-  .pad-key--wait    { @apply text-xs; }
+  .pad > .pad-key   { @apply text-xl; aspect-ratio: 1; }
+  .pad-key--wait    { @apply text-sm; min-height: 3rem; }
+  .pad-key--push    { @apply text-sm leading-tight; min-height: 3.25rem; }
   .pad-mode--active { @apply btn-primary; }
+
+  .pad-center {
+    @apply grid place-items-center rounded-full text-xl opacity-50;
+    background: color-mix(in oklch, var(--color-primary) 15%, transparent);
+  }
+
+  .pad-key--hinted {
+    outline: 3px solid var(--color-accent);
+    outline-offset: 2px;
+    animation: hinted-control 1.2s ease-in-out infinite;
+  }
+
+  .event-item {
+    @apply flex items-start gap-2;
+  }
+
+  .event-icon {
+    @apply shrink-0;
+  }
+
+  @keyframes hinted-control {
+    50% { box-shadow: 0 0 0 5px color-mix(in oklch, var(--color-accent) 24%, transparent); }
+  }
+
+  @media (width < 24rem) {
+    .pad-area {
+      grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 0.75fr);
+      gap: 0.5rem;
+      padding: 0.6rem;
+    }
+
+    .pad {
+      grid-template-columns: repeat(3, minmax(2rem, 2.6rem));
+      grid-auto-rows: 2.6rem;
+      gap: 0.2rem;
+    }
+  }
 }
 
 /* ==========================================================================

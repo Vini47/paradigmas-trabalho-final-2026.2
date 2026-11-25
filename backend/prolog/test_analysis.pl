@@ -81,8 +81,8 @@ test(no_required_family_without_a_solution, fail) :-
 
 :- begin_tests(phases).
 
-test(six_named_phases,
-     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre', 'O Corredor Espelhado',
+test(five_named_phases,
+     true(Names == ['O Empurrão Decisivo', 'O Decreto da Torre',
                'O Espelho da Muralha', 'O Escudo Empurrado', 'A Sombra'])) :-
     findall(Name, puzzle(_, Name, _), Names).
 
@@ -105,26 +105,21 @@ test(tower_phase_requires_rewrite_and_push) :-
     once((member(Rewrite, RewritePlan), action_kind(Rewrite, rewrite))),
     once((member(Push, PushPlan), action_kind(Push, push))).
 
-test(third_phase_requires_push) :-
-    puzzle(3, _Name, State),
-    once(requires(State, push, Actions)),
-    once((member(Action, Actions), action_kind(Action, push))).
-
 %   No espelho, a reflexão elimina um arqueiro; empurrar não é preciso.
 test(mirror_phase_requires_rewrite_only, true(Kinds == [step, rewrite])) :-
-    puzzle(4, _Name, State),
+    puzzle(3, _Name, State),
     findall(Kind, requires(State, Kind), Kinds),
     solve(State, Actions),
     memberchk(rewrite(wall-reflect), Actions).
 
 test(shield_phase_requires_push, true(Kinds == [step, push])) :-
-    puzzle(5, _Name, State),
+    puzzle(4, _Name, State),
     findall(Kind, requires(State, Kind), Kinds).
 
 %   Na fase da sombra só se anda: o desafio é a ordem dos passos, que desvia
 %   da sombra e a prende na borda. Nenhum outro tipo de ação é indispensável.
 test(shadow_phase_requires_only_steps, true(Kinds == [step])) :-
-    puzzle(6, _Name, State),
+    puzzle(5, _Name, State),
     findall(Kind, requires(State, Kind), Kinds).
 
 :- end_tests(phases).
