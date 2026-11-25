@@ -116,7 +116,7 @@ Em cada turno, o jogador realiza uma ação disponível: andar, esperar, empurra
 
 **Critério de conclusão:** os principais fluxos da partida são controlados pela Arquitetura Elm e não é possível executar ações incompatíveis com a fase atual.
 
-### Vinicius Vieira — Elm: interface visual e animações
+### Vinicius Angelo de Brito Vieira — Elm: interface visual e animações
 
 **Responsabilidade principal:** construir a apresentação visual do jogo e animar os eventos de cada turno no tabuleiro.
 
@@ -174,7 +174,7 @@ O grupo tem sete integrantes: cinco cobrem o núcleo (duas pessoas no Prolog, tr
 | Pedro Henrique Ferreira        | Arqueiros, ameaças, decretos, empurrão e dicas Prolog        |
 | Pedro Henrique Braga de Morais | Domínio Elm, decoders/API e a ponte Python/FastAPI           |
 | Vinicius Castelo Ferreira      | Arquitetura Elm, controle da partida e sequência de eventos  |
-| Vinicius Vieira                | Interface Elm, animações e CSS                               |
+| Vinicius Angelo de Brito Vieira                | Interface Elm, animações e CSS                               |
 | Atyrson Souto da Silva         | Geração de puzzles, contagem de soluções e fases 4 e 5       |
 | Vitor Valerio Hoffmann         | Mecânica Sombra/Eco (Prolog e Elm), fase 6 e polimento da UI |
 
@@ -359,7 +359,7 @@ O relatório não deve ficar sob responsabilidade exclusiva de um integrante. Ca
 | Pedro Henrique Ferreira        | Ameaças, arqueiros, decretos, empurrão, `hint/2` e testes das mecânicas.                   |
 | Pedro Henrique Braga de Morais | Tipos Elm, domínio puro, decoders JSON, comunicação HTTP e a ponte Python/FastAPI.         |
 | Vinicius Castelo Ferreira      | Arquitetura Elm, estados da aplicação, mensagens, fluxo da partida e controle dos eventos. |
-| Vinicius Vieira                | Componentes visuais, animações, CSS e instruções de execução.                              |
+| Vinicius Angelo de Brito Vieira                | Componentes visuais, animações, CSS e instruções de execução.                              |
 | Atyrson Souto da Silva         | `count_solutions/3`, `generate/2`, a rota de geração e as fases 4 e 5.                     |
 | Vitor Valerio Hoffmann         | A mecânica Sombra/Eco (Prolog e Elm), a fase 6 e o polimento da interface.                 |
 
